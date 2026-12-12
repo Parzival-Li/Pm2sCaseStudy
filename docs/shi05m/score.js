@@ -3,16 +3,25 @@ const audio = document.querySelector('audio');
 const jump = document.querySelector('#jump');
 const statusLine = document.querySelector('#status');
 const chooser = document.querySelector('#piece');
-const isSchubert = new URLSearchParams(location.search).get('piece') === 'teo06m';
-const directory = isSchubert ? 'teo06m/' : './';
-chooser.value = isSchubert ? 'teo06m' : 'shi05m';
+const pieces = {
+  shi05m: {performance:'Shi05M', directory:'./', hasMetrics:false},
+  teo06m: {performance:'Teo06M', directory:'teo06m/', hasMetrics:true},
+  albright04: {performance:'Albright04', directory:'albright04/', hasMetrics:true, split:'训练集', m2stName:'M2ST 作者版'}
+};
+const requested = new URLSearchParams(location.search).get('piece');
+chooser.value = Object.hasOwn(pieces, requested) ? requested : 'shi05m';
+const piece = pieces[chooser.value];
+const directory = piece.directory;
 chooser.onchange = () => {
   const url = new URL(location.href);
   url.searchParams.set('piece', chooser.value);
   location.assign(url);
 };
-document.querySelector('#results').hidden = !isSchubert;
-document.querySelector('#recording').textContent = (isSchubert ? 'Teo06M' : 'Shi05M') + ' · 演奏 MIDI';
+document.querySelector('#results').hidden = !piece.hasMetrics;
+document.querySelector('#recording').textContent = [piece.performance, '演奏 MIDI', piece.split].filter(Boolean).join(' · ');
+document.querySelector('#metrics-title').textContent = [piece.performance, piece.split, '整曲评测'].filter(Boolean).join(' · ');
+document.querySelector('#parser-note').hidden = chooser.value !== 'albright04';
+document.querySelector('#metrics-data').href = directory + 'metrics.json';
 document.title = chooser.selectedOptions[0].text + ' · 四谱同步对照';
 audio.src = directory + 'performance.m4a';
 const lanes = [];
@@ -66,7 +75,7 @@ async function load() {
   const response = await fetch(directory + 'timing.json');
   if (!response.ok) throw Error('timing');
   const timing = await response.json();
-  const names = {gt:'参考谱',m2st:'M2ST',duet:'DuET',new:isSchubert ? 'GPT 6.3 Astra' : '新模型'};
+  const names = {gt:'参考谱',m2st:piece.m2stName || 'M2ST',duet:'DuET',new:piece.hasMetrics ? 'GPT 6.3 Astra' : '新模型'};
   for (const [id,title] of Object.entries(names)) {
     const row = document.querySelector('#lane').content.firstElementChild.cloneNode(true);
     row.querySelector('h2').textContent=title;
