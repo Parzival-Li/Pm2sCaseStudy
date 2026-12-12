@@ -2,6 +2,19 @@
 const audio = document.querySelector('audio');
 const jump = document.querySelector('#jump');
 const statusLine = document.querySelector('#status');
+const chooser = document.querySelector('#piece');
+const isSchubert = new URLSearchParams(location.search).get('piece') === 'teo06m';
+const directory = isSchubert ? 'teo06m/' : './';
+chooser.value = isSchubert ? 'teo06m' : 'shi05m';
+chooser.onchange = () => {
+  const url = new URL(location.href);
+  url.searchParams.set('piece', chooser.value);
+  location.assign(url);
+};
+document.querySelector('#results').hidden = !isSchubert;
+document.querySelector('#recording').textContent = (isSchubert ? 'Teo06M' : 'Shi05M') + ' · 演奏 MIDI';
+document.title = chooser.selectedOptions[0].text + ' · 四谱同步对照';
+audio.src = directory + 'performance.m4a';
 const lanes = [];
 let frame = 0;
 function lowerBound(points, value, column) {
@@ -50,15 +63,15 @@ for (const event of ['seeked','seeking','timeupdate','pause','ended']) audio.add
 document.querySelector('#speed').onchange = e => {audio.playbackRate=Number(e.target.value);};
 audio.addEventListener('error', () => {statusLine.textContent='演奏音轨载入失败，请刷新重试。';});
 async function load() {
-  const response = await fetch('timing.json');
+  const response = await fetch(directory + 'timing.json');
   if (!response.ok) throw Error('timing');
   const timing = await response.json();
-  const names = {gt:'参考谱',new:'新模型',m2st:'M2ST',duet:'DuET'};
+  const names = {gt:'参考谱',m2st:'M2ST',duet:'DuET',new:isSchubert ? 'GPT 6.3 Astra' : '新模型'};
   for (const [id,title] of Object.entries(names)) {
     const row = document.querySelector('#lane').content.firstElementChild.cloneNode(true);
     row.querySelector('h2').textContent=title;
     const view=row.querySelector('.window'), img=view.querySelector('img');
-    img.src=id+'.svg'; img.alt=title+'全曲乐谱';
+    img.src=directory+id+'.svg'; img.alt=title+'全曲乐谱';
     const lane={id,...timing[id],img,window:view,label:row.querySelector('.bar')};
     lanes.push(lane);
     view.onclick=e=>{
@@ -78,3 +91,41 @@ async function load() {
   if (!audio.error) statusLine.textContent='金线跟随同一段演奏。点击任一行可跳转。音符之间的位置按时间插值，尾音停在最后一次击键。';
 }
 load().catch(()=>{statusLine.textContent='谱面或对齐数据载入失败，请刷新重试。';});
+
+const resultsButton = document.querySelector('#results');
+resultsButton.onclick = async () => {
+  const body = document.querySelector('#tables');
+  document.querySelector('#metrics').showModal();
+  if (body.querySelector('table')) return;
+  body.textContent = '正在载入…';
+  try {
+    const response = await fetch(directory + 'metrics.json');
+    if (!response.ok) throw Error('metrics');
+    const {systems} = await response.json();
+    const groups = [
+      ['MUSTER', 'muster', ['PitchER','MissRate','ExtraRate','OnsetER','OffsetER','MeanER']],
+      ['ScoreSimilarity', 'score_similarity', ['NoteDeletion','NoteInsertion','NoteDuration','NoteSpelling','StaffAssignment','StemDirection','Beams','Clef','KeySignature','TimeSignature','Voice','Tie']]
+    ];
+    body.replaceChildren();
+    for (const [title, family, keys] of groups) {
+      const table = document.createElement('table');
+      table.createCaption().textContent = title;
+      const header = table.createTHead().insertRow();
+      for (const label of ['误差率（%）','M2ST','DuET','GPT 6.3 Astra']) {
+        const cell = document.createElement('th');cell.scope = 'col';cell.textContent=label;header.append(cell);
+      }
+      const tbody=table.createTBody();
+      for (const key of keys) {
+        const row=tbody.insertRow();
+        const name=document.createElement('th');name.scope='row';name.textContent=key;row.append(name);
+        for (const id of ['m2st','duet','astra']) {
+          const value=systems[id][family][key];
+          row.insertCell().textContent=value==null ? '—' : (value*(family==='muster'?1:100)).toFixed(2);
+        }
+      }
+      body.append(table);
+    }
+  } catch {
+    body.textContent='评测数据载入失败。请使用下方的完整数据链接。';
+  }
+};
