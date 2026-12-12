@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shi05M · 四谱同步对照</title><link rel="stylesheet" href="score.css">
+</head>
+<body>
+<header><div class="heading"><a href="../" aria-label="返回 Case study 首页">← Case studies</a><h1>巴赫 · C 大调赋格 <small>BWV 846</small></h1></div>
+<div class="controls"><label class="audio">Shi05M · 演奏 MIDI<audio controls preload="metadata" src="performance.m4a" aria-label="Shi05M 演奏"></audio></label>
+<label>速度 <select id="speed"><option>.5</option><option>.75</option><option selected>1</option><option>1.25</option><option>1.5</option></select> ×</label>
+<label>参考谱小节 <select id="jump" disabled><option>—</option></select></label></div></header>
+<main id="scores" aria-label="四份同步滚动的钢琴谱"></main>
+<footer id="status" role="status">正在载入四份乐谱…</footer>
+<template id="lane"><section><div class="label"><h2></h2><span class="bar"></span></div><div class="window"><img alt="" draggable="false"><i aria-hidden="true"></i></div></section></template>
+<script src="score.js" defer></script></body></html>
