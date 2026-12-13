@@ -2,17 +2,23 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>钢琴演奏 · 四谱同步对照</title><link rel="stylesheet" href="score.css?v=5">
+<title>钢琴演奏 · 乐谱同步对照</title><link rel="stylesheet" href="score.css?v=6">
 </head>
 <body>
-<header><div class="heading"><a href="../" aria-label="返回 Case study 首页">← Case studies</a><h1>四谱同步对照</h1><select id="piece" aria-label="选择作品"><option value="shi05m">巴赫 · C 大调赋格 BWV 846</option><option value="teo06m">舒伯特 · 即兴曲 D. 899 No. 1</option><option value="albright04">李斯特 · 钟（La campanella）</option><option value="lintao04">肖邦 · 第一叙事曲 Op. 23</option></select></div>
+<header><div class="heading"><a href="../" aria-label="返回 Case study 首页">← Case studies</a><h1>乐谱同步对照</h1><select id="piece" aria-label="选择作品"><option value="shi05m">巴赫 · C 大调赋格 BWV 846</option><option value="teo06m">舒伯特 · 即兴曲 D. 899 No. 1</option><option value="albright04">李斯特 · 钟（La campanella）</option><option value="lintao04">肖邦 · 第一叙事曲 Op. 23</option></select>
+<div id="models" role="group" aria-label="显示模型">
+<span>显示模型</span>
+<label><input type="checkbox" value="astra" checked>GPT 6.3 Astra</label>
+<label><input type="checkbox" value="duet" checked>DuET</label>
+<label><input type="checkbox" value="m2st" checked>M2ST</label>
+</div></div>
 <div class="controls"><label class="audio"><span id="recording"></span><audio controls preload="metadata" aria-label="钢琴演奏"></audio></label>
 <label>速度 <select id="speed"><option>.5</option><option>.75</option><option selected>1</option><option>1.25</option><option>1.5</option></select> ×</label>
 <label>参考谱小节 <select id="jump" disabled><option>—</option></select></label>
-<label>谱面 <select id="zoom"><option value="1">四行同屏</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="1.75">175%</option><option value="2">200%</option></select></label>
+<label>谱面 <select id="zoom"><option value="1">适应屏幕</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="1.75">175%</option><option value="2">200%</option></select></label>
 <button type="button" id="results" hidden>评测对比</button></div></header>
-<main id="scores" aria-label="四份同步滚动的钢琴谱"></main>
-<footer id="status" role="status">正在载入四份乐谱…</footer>
-<dialog id="metrics"><form method="dialog"><button aria-label="关闭">关闭</button></form><h2 id="metrics-title">整曲评测</h2><p>误差率越低越好。DuET 按评测版 XML 计分，播放器显示官方可读版。</p><p id="parser-note" hidden>ScoreSimilarity 解析本曲参考谱时报告了八度线读取警告，三个模型使用同一份原始参考谱。</p><div id="tables"></div><p><a id="metrics-data">完整数据与文件校验值（JSON）</a></p></dialog>
+<main id="scores" aria-label="同步滚动的钢琴谱"></main>
+<footer id="status" role="status">正在载入乐谱…</footer>
+<dialog id="metrics"><form method="dialog"><button aria-label="关闭">关闭</button></form><h2 id="metrics-title">整曲评测</h2><p>误差率越低越好。<span id="duet-note">DuET 按评测版 XML 计分，播放器显示官方可读版。</span></p><p id="parser-note" hidden>ScoreSimilarity 解析本曲参考谱时报告了八度线读取警告，三个模型使用同一份原始参考谱。</p><div id="tables"></div><p><a id="metrics-data">完整数据与文件校验值（JSON）</a></p></dialog>
 <template id="lane"><section><div class="label"><h2></h2><span class="bar"></span></div><div class="window"><img alt="" draggable="false"><i aria-hidden="true"></i></div></section></template>
-<script src="score.js?v=5" defer></script></body></html>
+<script src="score.js?v=6" defer></script></body></html>

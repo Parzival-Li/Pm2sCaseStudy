@@ -23,12 +23,19 @@ chooser.onchange = () => {
   url.searchParams.set('piece', chooser.value);
   location.assign(url);
 };
-document.querySelector('#results').hidden = !piece.hasMetrics;
+const resultsButton = document.querySelector('#results');
+const models = document.querySelector('#models');
+const checks = Array.from(models.querySelectorAll('input'));
+const requestedModels = pageURL.searchParams.get('models')?.split(',');
+for (const input of checks) input.checked = !requestedModels || requestedModels.includes(input.value);
+function selectedModels() {
+  return checks.filter(input => input.checked).map(input => input.value);
+}
 document.querySelector('#recording').textContent = [piece.performance, '演奏 MIDI', piece.split].filter(Boolean).join(' · ');
 document.querySelector('#metrics-title').textContent = [piece.performance, piece.split, '整曲评测'].filter(Boolean).join(' · ');
 document.querySelector('#parser-note').hidden = chooser.value !== 'albright04';
 document.querySelector('#metrics-data').href = directory + 'metrics.json';
-document.title = chooser.selectedOptions[0].text + ' · 四谱同步对照';
+document.title = chooser.selectedOptions[0].text + ' · 乐谱同步对照';
 audio.src = directory + 'performance.m4a';
 const scores = document.querySelector('#scores');
 const zoom = document.querySelector('#zoom');
@@ -44,6 +51,36 @@ chromeSize.observe(header);
 chromeSize.observe(statusLine);
 fit();
 const lanes = [];
+let visibleLanes = [];
+let ready = false;
+function filterScores() {
+  const selected = selectedModels();
+  resultsButton.hidden = !piece.hasMetrics || !selected.length;
+  document.querySelector('#duet-note').hidden = !selected.includes('duet');
+  for (const lane of lanes) {
+    lane.row.hidden = lane.id !== 'gt' && !selected.includes(lane.id === 'new' ? 'astra' : lane.id);
+  }
+  visibleLanes = lanes.filter(l => !l.row.hidden);
+  scores.style.gridTemplateRows = visibleLanes.map(l =>
+    'minmax(0,' + (piece.fitRows ? l.height / 1000 : 1) + 'fr)').join(' ');
+  if (ready && !audio.error) {
+    const note = chooser.value === 'lintao04' ? '首音在 0:06。' : '';
+    const detail = piece.fitRows && selected.includes('duet')
+      ? 'DuET 把部分后续音写在较早的小节，播放到 5:49、7:58 和 8:16 附近时，该行会回跳。'
+      : '音符之间的位置按时间插值，尾音停在最后一次击键。';
+    statusLine.textContent = note + '点击谱面可跳转。' + detail;
+  }
+  fit();
+  layout();
+}
+models.onchange = () => {
+  const url = new URL(location.href);
+  const selected = selectedModels();
+  if (selected.length === checks.length) url.searchParams.delete('models');
+  else url.searchParams.set('models', selected.join(',') || 'none');
+  history.replaceState(null, '', url);
+  filterScores();
+};
 let frame = 0;
 function lowerBound(points, value, column) {
   let left = 0, right = points.length;
@@ -79,7 +116,7 @@ function seekTime(lane,x) {
   return position(best,x,1).value;
 }
 function paint() {
-  for (const lane of lanes) {
+  for (const lane of visibleLanes) {
     const now = position(playingRun(lane), audio.currentTime, 0);
     lane.shift = lane.window.clientWidth * .2 - now.value * lane.pixels;
     lane.img.style.transform = 'translate('+lane.shift+'px,-50%)';
@@ -91,8 +128,9 @@ function paint() {
   }
 }
 function layout() {
-  const sharedScale = Math.min(...lanes.map(l => l.window.clientHeight/l.height));
-  for (const l of lanes) {
+  if (!visibleLanes.length) return;
+  const sharedScale = Math.min(...visibleLanes.map(l => l.window.clientHeight/l.height));
+  for (const l of visibleLanes) {
     // The Chopin reference has unusually wide vertical gaps between staves.
     const scale = piece.fitRows ? l.window.clientHeight/l.height : sharedScale;
     l.pixels = l.width * scale;
@@ -105,6 +143,7 @@ function tick() {
   paint();
   if (!audio.paused && !audio.ended) frame = requestAnimationFrame(tick);
 }
+filterScores();
 audio.addEventListener('play', () => {cancelAnimationFrame(frame);tick();});
 for (const event of ['seeked','seeking','timeupdate','pause','ended']) audio.addEventListener(event,paint);
 document.querySelector('#speed').onchange = e => {audio.playbackRate=Number(e.target.value);};
@@ -113,14 +152,14 @@ async function load() {
   const response = await fetch(directory + 'timing.json');
   if (!response.ok) throw Error('timing');
   const timing = await response.json();
-  const names = {gt:'参考谱',new:piece.hasMetrics ? 'GPT 6.3 Astra' : '新模型',duet:'DuET',m2st:piece.m2stName || 'M2ST'};
+  const names = {gt:'参考谱',new:'GPT 6.3 Astra',duet:'DuET',m2st:piece.m2stName || 'M2ST'};
   for (const [id,title] of Object.entries(names)) {
     const row = document.querySelector('#lane').content.firstElementChild.cloneNode(true);
     row.querySelector('h2').textContent=title;
     if (piece.fitRows) row.querySelector('h2').style.textWrap='balance';
     const view=row.querySelector('.window'), img=view.querySelector('img');
     img.src=directory+id+'.svg'; img.alt=title+'全曲乐谱';
-    const lane={id,...timing[id],img,window:view,label:row.querySelector('.bar')};
+    const lane={id,row,...timing[id],img,window:view,label:row.querySelector('.bar')};
     let start = 0;
     lane.runs = (lane.runLengths || [lane.points.length]).map(length => {
       const run = lane.points.slice(start, start + length);
@@ -135,32 +174,31 @@ async function load() {
     };
     document.querySelector('main').append(row);
   }
-  if (piece.fitRows) {
-    scores.style.gridTemplateRows = lanes.map(l => 'minmax(0,' + (l.height / 1000) + 'fr)').join(' ');
-  }
+  filterScores();
   const starts = new Map();
   for (const [t,,bar] of timing.gt.points) if (!starts.has(bar)) starts.set(bar,t);
   jump.replaceChildren(...Array.from(starts.keys(),b=>new Option(String(b),String(b))));
   jump.onchange=()=>{audio.currentTime=starts.get(Number(jump.value));paint();};
   new ResizeObserver(layout).observe(document.querySelector('main'));
   await Promise.all(lanes.map(l=>l.img.decode()));
-  layout(); jump.disabled=false;
-  if (!audio.error && chooser.value === 'lintao04') {
-    statusLine.textContent='首音在 0:06。点击任一行可跳转。DuET 把部分后续音写在较早的小节，播放到 5:49、7:58 和 8:16 附近时，该行会回跳。';
-  } else if (!audio.error) statusLine.textContent='金线跟随同一段演奏。点击任一行可跳转。音符之间的位置按时间插值，尾音停在最后一次击键。';
+  ready = true;
+  filterScores();
+  jump.disabled = false;
 }
 load().catch(()=>{statusLine.textContent='谱面或对齐数据载入失败，请刷新重试。';});
 
-const resultsButton = document.querySelector('#results');
+let metricSystems;
 resultsButton.onclick = async () => {
   const body = document.querySelector('#tables');
   document.querySelector('#metrics').showModal();
-  if (body.querySelector('table')) return;
+  const selected = selectedModels();
   body.textContent = '正在载入…';
   try {
-    const response = await fetch(directory + 'metrics.json');
-    if (!response.ok) throw Error('metrics');
-    const {systems} = await response.json();
+    if (!metricSystems) {
+      const response = await fetch(directory + 'metrics.json');
+      if (!response.ok) throw Error('metrics');
+      metricSystems = (await response.json()).systems;
+    }
     const groups = [
       ['MUSTER', 'muster', ['PitchER','MissRate','ExtraRate','OnsetER','OffsetER','MeanER']],
       ['ScoreSimilarity', 'score_similarity', ['NoteDeletion','NoteInsertion','NoteDuration','NoteSpelling','StaffAssignment','StemDirection','Beams','Clef','KeySignature','TimeSignature','Voice','Tie']]
@@ -170,15 +208,16 @@ resultsButton.onclick = async () => {
       const table = document.createElement('table');
       table.createCaption().textContent = title;
       const header = table.createTHead().insertRow();
-      for (const label of ['误差率（%）','GPT 6.3 Astra','DuET','M2ST']) {
+      const labels = checks.filter(input => input.checked).map(input => input.parentElement.textContent);
+      for (const label of ['误差率（%）', ...labels]) {
         const cell = document.createElement('th');cell.scope = 'col';cell.textContent=label;header.append(cell);
       }
       const tbody=table.createTBody();
       for (const key of keys) {
         const row=tbody.insertRow();
         const name=document.createElement('th');name.scope='row';name.textContent=key;row.append(name);
-        for (const id of ['astra','duet','m2st']) {
-          const value=systems[id][family][key];
+        for (const id of selected) {
+          const value=metricSystems[id][family][key];
           row.insertCell().textContent=value==null ? '—' : (value*(family==='muster'?1:100)).toFixed(2);
         }
       }
