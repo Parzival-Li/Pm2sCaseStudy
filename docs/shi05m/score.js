@@ -6,6 +6,7 @@ const chooser = document.querySelector('#piece');
 const pieces = {
   shi05m: {performance:'Shi05M', directory:'./', hasMetrics:false},
   teo06m: {performance:'Teo06M', directory:'teo06m/', hasMetrics:true},
+  jia06m: {performance:'JIA06M', directory:'jia06m/', fitRows:true, hasMetrics:true, split:'测试集', m2stName:'M2ST 作者版'},
   albright04: {performance:'Albright04', directory:'albright04/', hasMetrics:true, split:'训练集', m2stName:'M2ST 作者版'}
 };
 const requested = new URLSearchParams(location.search).get('piece');
@@ -55,8 +56,10 @@ function paint() {
   }
 }
 function layout() {
-  const scale = Math.min(...lanes.map(l => l.window.clientHeight/l.height));
+  const sharedScale = Math.min(...lanes.map(l => l.window.clientHeight/l.height));
   for (const l of lanes) {
+    // The Chopin reference has unusually wide vertical gaps between staves.
+    const scale = piece.fitRows ? l.window.clientHeight/l.height : sharedScale;
     l.pixels = l.width * scale;
     l.img.style.width = l.pixels+'px';
     l.img.style.height = (l.height*scale)+'px';
@@ -79,6 +82,7 @@ async function load() {
   for (const [id,title] of Object.entries(names)) {
     const row = document.querySelector('#lane').content.firstElementChild.cloneNode(true);
     row.querySelector('h2').textContent=title;
+    if (piece.fitRows) row.querySelector('h2').style.textWrap='balance';
     const view=row.querySelector('.window'), img=view.querySelector('img');
     img.src=directory+id+'.svg'; img.alt=title+'全曲乐谱';
     const lane={id,...timing[id],img,window:view,label:row.querySelector('.bar')};
@@ -97,7 +101,9 @@ async function load() {
   new ResizeObserver(layout).observe(document.querySelector('main'));
   await Promise.all(lanes.map(l=>l.img.decode()));
   layout(); jump.disabled=false;
-  if (!audio.error) statusLine.textContent='金线跟随同一段演奏。点击任一行可跳转。音符之间的位置按时间插值，尾音停在最后一次击键。';
+  if (!audio.error && chooser.value === 'jia06m') {
+    statusLine.textContent='点击任一行可跳转。四行跟随同一演奏，各自显示谱面小节号。约 5:52 处，DuET 原谱有连续延音和空小节，光标会快速跨过。';
+  } else if (!audio.error) statusLine.textContent='金线跟随同一段演奏。点击任一行可跳转。音符之间的位置按时间插值，尾音停在最后一次击键。';
 }
 load().catch(()=>{statusLine.textContent='谱面或对齐数据载入失败，请刷新重试。';});
 
