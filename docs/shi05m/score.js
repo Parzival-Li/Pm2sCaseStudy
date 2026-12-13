@@ -6,10 +6,15 @@ const chooser = document.querySelector('#piece');
 const pieces = {
   shi05m: {performance:'Shi05M', directory:'./', hasMetrics:false},
   teo06m: {performance:'Teo06M', directory:'teo06m/', hasMetrics:true},
-  jia06m: {performance:'JIA06M', directory:'jia06m/', fitRows:true, hasMetrics:true, split:'测试集', m2stName:'M2ST 作者版'},
+  lintao04: {performance:'LinTao04', directory:'lintao04/', fitRows:true, hasMetrics:true, split:'测试集', m2stName:'M2ST 作者版'},
   albright04: {performance:'Albright04', directory:'albright04/', hasMetrics:true, split:'训练集', m2stName:'M2ST 作者版'}
 };
-const requested = new URLSearchParams(location.search).get('piece');
+const pageURL = new URL(location.href);
+if (pageURL.searchParams.get('piece') === 'jia06m') {
+  pageURL.searchParams.set('piece', 'lintao04');
+  history.replaceState(null, '', pageURL);
+}
+const requested = pageURL.searchParams.get('piece');
 chooser.value = Object.hasOwn(pieces, requested) ? requested : 'shi05m';
 const piece = pieces[chooser.value];
 const directory = piece.directory;
@@ -25,6 +30,19 @@ document.querySelector('#parser-note').hidden = chooser.value !== 'albright04';
 document.querySelector('#metrics-data').href = directory + 'metrics.json';
 document.title = chooser.selectedOptions[0].text + ' · 四谱同步对照';
 audio.src = directory + 'performance.m4a';
+const scores = document.querySelector('#scores');
+const zoom = document.querySelector('#zoom');
+const header = document.querySelector('header');
+function fit() {
+  const available = Math.max(320, window.innerHeight - header.offsetHeight - statusLine.offsetHeight - 2);
+  scores.style.height = Math.floor(available * Number(zoom.value)) + 'px';
+}
+zoom.onchange = fit;
+window.addEventListener('resize', fit);
+const chromeSize = new ResizeObserver(fit);
+chromeSize.observe(header);
+chromeSize.observe(statusLine);
+fit();
 const lanes = [];
 let frame = 0;
 function lowerBound(points, value, column) {
@@ -43,9 +61,26 @@ function position(points, value, column) {
   const f = a === b ? 0 : (value - a[column]) / (b[column] - a[column]);
   return {value:a[1-column] + f * (b[1-column]-a[1-column]), bar:f >= 1 ? b[2] : a[2]};
 }
+// In the readable DuET score, separate passages can share a range of bars.
+// Interpolate only within the current passage, never across a jump.
+function playingRun(lane) {
+  for (let i = lane.runs.length - 1; i > 0; i--) {
+    if (lane.runs[i][0][0] <= audio.currentTime) return lane.runs[i];
+  }
+  return lane.runs[0];
+}
+function seekTime(lane,x) {
+  const active = playingRun(lane);
+  const distance = r => Math.max(0, r[0][1]-x, x-r[r.length-1][1]);
+  let best = active;
+  for (const r of lane.runs) {
+    if (distance(r) < distance(best)) best = r;
+  }
+  return position(best,x,1).value;
+}
 function paint() {
   for (const lane of lanes) {
-    const now = position(lane.points, audio.currentTime, 0);
+    const now = position(playingRun(lane), audio.currentTime, 0);
     lane.shift = lane.window.clientWidth * .2 - now.value * lane.pixels;
     lane.img.style.transform = 'translate('+lane.shift+'px,-50%)';
     if (lane.bar !== now.bar) {
@@ -78,7 +113,7 @@ async function load() {
   const response = await fetch(directory + 'timing.json');
   if (!response.ok) throw Error('timing');
   const timing = await response.json();
-  const names = {gt:'参考谱',m2st:piece.m2stName || 'M2ST',duet:'DuET',new:piece.hasMetrics ? 'GPT 6.3 Astra' : '新模型'};
+  const names = {gt:'参考谱',new:piece.hasMetrics ? 'GPT 6.3 Astra' : '新模型',duet:'DuET',m2st:piece.m2stName || 'M2ST'};
   for (const [id,title] of Object.entries(names)) {
     const row = document.querySelector('#lane').content.firstElementChild.cloneNode(true);
     row.querySelector('h2').textContent=title;
@@ -86,13 +121,22 @@ async function load() {
     const view=row.querySelector('.window'), img=view.querySelector('img');
     img.src=directory+id+'.svg'; img.alt=title+'全曲乐谱';
     const lane={id,...timing[id],img,window:view,label:row.querySelector('.bar')};
+    let start = 0;
+    lane.runs = (lane.runLengths || [lane.points.length]).map(length => {
+      const run = lane.points.slice(start, start + length);
+      start += length;
+      return run;
+    });
     lanes.push(lane);
     view.onclick=e=>{
       const x=(e.clientX-view.getBoundingClientRect().left-lane.shift)/lane.pixels;
-      audio.currentTime=position(lane.points,x,1).value;
+      audio.currentTime=seekTime(lane,x);
       paint();
     };
     document.querySelector('main').append(row);
+  }
+  if (piece.fitRows) {
+    scores.style.gridTemplateRows = lanes.map(l => 'minmax(0,' + (l.height / 1000) + 'fr)').join(' ');
   }
   const starts = new Map();
   for (const [t,,bar] of timing.gt.points) if (!starts.has(bar)) starts.set(bar,t);
@@ -101,8 +145,8 @@ async function load() {
   new ResizeObserver(layout).observe(document.querySelector('main'));
   await Promise.all(lanes.map(l=>l.img.decode()));
   layout(); jump.disabled=false;
-  if (!audio.error && chooser.value === 'jia06m') {
-    statusLine.textContent='点击任一行可跳转。四行跟随同一演奏，各自显示谱面小节号。约 5:52 处，DuET 原谱有连续延音和空小节，光标会快速跨过。';
+  if (!audio.error && chooser.value === 'lintao04') {
+    statusLine.textContent='首音在 0:06。点击任一行可跳转。DuET 把部分后续音写在较早的小节，播放到 5:49、7:58 和 8:16 附近时，该行会回跳。';
   } else if (!audio.error) statusLine.textContent='金线跟随同一段演奏。点击任一行可跳转。音符之间的位置按时间插值，尾音停在最后一次击键。';
 }
 load().catch(()=>{statusLine.textContent='谱面或对齐数据载入失败，请刷新重试。';});
@@ -126,14 +170,14 @@ resultsButton.onclick = async () => {
       const table = document.createElement('table');
       table.createCaption().textContent = title;
       const header = table.createTHead().insertRow();
-      for (const label of ['误差率（%）','M2ST','DuET','GPT 6.3 Astra']) {
+      for (const label of ['误差率（%）','GPT 6.3 Astra','DuET','M2ST']) {
         const cell = document.createElement('th');cell.scope = 'col';cell.textContent=label;header.append(cell);
       }
       const tbody=table.createTBody();
       for (const key of keys) {
         const row=tbody.insertRow();
         const name=document.createElement('th');name.scope='row';name.textContent=key;row.append(name);
-        for (const id of ['m2st','duet','astra']) {
+        for (const id of ['astra','duet','m2st']) {
           const value=systems[id][family][key];
           row.insertCell().textContent=value==null ? '—' : (value*(family==='muster'?1:100)).toFixed(2);
         }
