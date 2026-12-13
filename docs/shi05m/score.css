@@ -21,3 +21,24 @@ section[hidden]{display:none}
 @media(max-width:980px){#models{margin:0;width:100%}}
 @media(max-width:640px){.heading{gap:5px 8px}#models{font-size:12px;gap:4px}#models label{padding:5px;gap:3px}#models span{margin:0}}
 @media(max-width:365px){#models span{display:none}}
+
+/* Keep the score names and controls readable on narrow screens. */
+.label{padding-inline:clamp(6px,1vw,16px)}
+.label h2{font-size:clamp(13px,1.45vw,22px)}
+dialog{width:min(640px,96vw)}
+#tables{overflow-x:auto}
+@media(max-width:1050px){
+  #models{margin:0;width:100%}
+  .audio{width:100%}
+  audio{flex:1}
+}
+@media(max-width:640px){
+  #piece{max-width:100%;font-size:13px}
+  section{grid-template-columns:84px 1fr}
+  .label{padding-inline:6px}
+  .label h2{font-size:13px}
+  .controls{gap:6px 12px}
+  dialog{padding:12px}
+  dialog td,dialog th{padding:4px 3px;font-size:12px}
+  dialog h2{font-size:16px}
+}

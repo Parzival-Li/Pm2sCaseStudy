@@ -6,8 +6,8 @@ const chooser = document.querySelector('#piece');
 const pieces = {
   shi05m: {performance:'Shi05M', directory:'./', hasMetrics:false},
   teo06m: {performance:'Teo06M', directory:'teo06m/', hasMetrics:true},
-  lintao04: {performance:'LinTao04', directory:'lintao04/', fitRows:true, hasMetrics:true, split:'测试集', m2stName:'M2ST 作者版'},
-  albright04: {performance:'Albright04', directory:'albright04/', hasMetrics:true, split:'训练集', m2stName:'M2ST 作者版'}
+  lintao04: {performance:'LinTao04', directory:'lintao04/', fitRows:true, hasMetrics:true, split:'Test set', m2stName:'M2ST (original)'},
+  albright04: {performance:'Albright04', directory:'albright04/', hasMetrics:true, split:'Training set', m2stName:'M2ST (original)'}
 };
 const pageURL = new URL(location.href);
 if (pageURL.searchParams.get('piece') === 'jia06m') {
@@ -31,11 +31,11 @@ for (const input of checks) input.checked = !requestedModels || requestedModels.
 function selectedModels() {
   return checks.filter(input => input.checked).map(input => input.value);
 }
-document.querySelector('#recording').textContent = [piece.performance, '演奏 MIDI', piece.split].filter(Boolean).join(' · ');
-document.querySelector('#metrics-title').textContent = [piece.performance, piece.split, '整曲评测'].filter(Boolean).join(' · ');
+document.querySelector('#recording').textContent = [piece.performance, 'Performance MIDI', piece.split].filter(Boolean).join(' · ');
+document.querySelector('#metrics-title').textContent = [piece.performance, piece.split, 'Full-piece metrics'].filter(Boolean).join(' · ');
 document.querySelector('#parser-note').hidden = chooser.value !== 'albright04';
 document.querySelector('#metrics-data').href = directory + 'metrics.json';
-document.title = chooser.selectedOptions[0].text + ' · 乐谱同步对照';
+document.title = chooser.selectedOptions[0].text + ' · Astra Prediction Cases';
 audio.src = directory + 'performance.m4a';
 const scores = document.querySelector('#scores');
 const zoom = document.querySelector('#zoom');
@@ -64,11 +64,11 @@ function filterScores() {
   scores.style.gridTemplateRows = visibleLanes.map(l =>
     'minmax(0,' + (piece.fitRows ? l.height / 1000 : 1) + 'fr)').join(' ');
   if (ready && !audio.error) {
-    const note = chooser.value === 'lintao04' ? '首音在 0:06。' : '';
+    const note = chooser.value === 'lintao04' ? 'The first note sounds at 0:06. ' : '';
     const detail = piece.fitRows && selected.includes('duet')
-      ? 'DuET 把部分后续音写在较早的小节，播放到 5:49、7:58 和 8:16 附近时，该行会回跳。'
-      : '音符之间的位置按时间插值，尾音停在最后一次击键。';
-    statusLine.textContent = note + '点击谱面可跳转。' + detail;
+      ? 'DuET places some later notes in earlier bars, so its score jumps back near 5:49, 7:58 and 8:16.'
+      : 'The score scrolls between notes and stops at the last keystroke.';
+    statusLine.textContent = note + 'Click any score to jump to that point. ' + detail;
   }
   fit();
   layout();
@@ -121,7 +121,7 @@ function paint() {
     lane.shift = lane.window.clientWidth * .2 - now.value * lane.pixels;
     lane.img.style.transform = 'translate('+lane.shift+'px,-50%)';
     if (lane.bar !== now.bar) {
-      lane.label.textContent = now.bar === 0 ? '弱起' : '第 '+now.bar+' 小节';
+      lane.label.textContent = now.bar === 0 ? 'Pickup' : 'Bar '+now.bar;
       lane.bar = now.bar;
       if (lane.id === 'gt') jump.value = String(now.bar);
     }
@@ -147,18 +147,18 @@ filterScores();
 audio.addEventListener('play', () => {cancelAnimationFrame(frame);tick();});
 for (const event of ['seeked','seeking','timeupdate','pause','ended']) audio.addEventListener(event,paint);
 document.querySelector('#speed').onchange = e => {audio.playbackRate=Number(e.target.value);};
-audio.addEventListener('error', () => {statusLine.textContent='演奏音轨载入失败，请刷新重试。';});
+audio.addEventListener('error', () => {statusLine.textContent='Could not load the performance audio. Reload the page to try again.';});
 async function load() {
   const response = await fetch(directory + 'timing.json');
   if (!response.ok) throw Error('timing');
   const timing = await response.json();
-  const names = {gt:'参考谱',new:'GPT 6.3 Astra',duet:'DuET',m2st:piece.m2stName || 'M2ST'};
+  const names = {gt:'Reference',new:'GPT 6.3 Astra',duet:'DuET',m2st:piece.m2stName || 'M2ST'};
   for (const [id,title] of Object.entries(names)) {
     const row = document.querySelector('#lane').content.firstElementChild.cloneNode(true);
     row.querySelector('h2').textContent=title;
     if (piece.fitRows) row.querySelector('h2').style.textWrap='balance';
     const view=row.querySelector('.window'), img=view.querySelector('img');
-    img.src=directory+id+'.svg'; img.alt=title+'全曲乐谱';
+    img.src=directory+id+'.svg'; img.alt=title+' full score';
     const lane={id,row,...timing[id],img,window:view,label:row.querySelector('.bar')};
     let start = 0;
     lane.runs = (lane.runLengths || [lane.points.length]).map(length => {
@@ -185,14 +185,14 @@ async function load() {
   filterScores();
   jump.disabled = false;
 }
-load().catch(()=>{statusLine.textContent='谱面或对齐数据载入失败，请刷新重试。';});
+load().catch(()=>{statusLine.textContent='Could not load the scores or timing data. Reload the page to try again.';});
 
 let metricSystems;
 resultsButton.onclick = async () => {
   const body = document.querySelector('#tables');
   document.querySelector('#metrics').showModal();
   const selected = selectedModels();
-  body.textContent = '正在载入…';
+  body.textContent = 'Loading…';
   try {
     if (!metricSystems) {
       const response = await fetch(directory + 'metrics.json');
@@ -209,7 +209,7 @@ resultsButton.onclick = async () => {
       table.createCaption().textContent = title;
       const header = table.createTHead().insertRow();
       const labels = checks.filter(input => input.checked).map(input => input.parentElement.textContent);
-      for (const label of ['误差率（%）', ...labels]) {
+      for (const label of ['Error rate (%)', ...labels]) {
         const cell = document.createElement('th');cell.scope = 'col';cell.textContent=label;header.append(cell);
       }
       const tbody=table.createTBody();
@@ -224,6 +224,6 @@ resultsButton.onclick = async () => {
       body.append(table);
     }
   } catch {
-    body.textContent='评测数据载入失败。请使用下方的完整数据链接。';
+    body.textContent='Could not load the metrics. Use the link below to open the full results.';
   }
 };
