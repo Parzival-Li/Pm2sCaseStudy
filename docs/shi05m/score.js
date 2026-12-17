@@ -4,8 +4,8 @@ const jump = document.querySelector('#jump');
 const statusLine = document.querySelector('#status');
 const chooser = document.querySelector('#piece');
 const pieces = {
-  shi05m: {performance:'Shi05M', directory:'./', hasMetrics:false},
-  teo06m: {performance:'Teo06M', directory:'teo06m/', hasMetrics:true},
+  shi05m: {performance:'Shi05M', directory:'./', hasMetrics:false, split:'Test set'},
+  teo06m: {performance:'Teo06M', directory:'teo06m/', hasMetrics:true, split:'Test set'},
   lintao04: {performance:'LinTao04', directory:'lintao04/', fitRows:true, hasMetrics:true, split:'Test set', m2stName:'M2ST (original)'},
   albright04: {performance:'Albright04', directory:'albright04/', hasMetrics:true, split:'Training set', m2stName:'M2ST (original)'}
 };
@@ -27,21 +27,23 @@ const resultsButton = document.querySelector('#results');
 const models = document.querySelector('#models');
 const checks = Array.from(models.querySelectorAll('input'));
 const requestedModels = pageURL.searchParams.get('models')?.split(',');
-for (const input of checks) input.checked = !requestedModels || requestedModels.includes(input.value);
+if (requestedModels) {
+  for (const input of checks) input.checked = requestedModels.includes(input.value);
+}
 function selectedModels() {
   return checks.filter(input => input.checked).map(input => input.value);
 }
 document.querySelector('#recording').textContent = [piece.performance, 'Performance MIDI', piece.split].filter(Boolean).join(' · ');
 document.querySelector('#metrics-title').textContent = [piece.performance, piece.split, 'Full-piece metrics'].filter(Boolean).join(' · ');
 document.querySelector('#parser-note').hidden = chooser.value !== 'albright04';
-document.querySelector('#metrics-data').href = directory + 'metrics.json';
+document.querySelector('#metrics-data').href = directory + 'metrics.json?v=8';
 document.title = chooser.selectedOptions[0].text + ' · Astra Prediction Cases';
 audio.src = directory + 'performance.m4a';
 const scores = document.querySelector('#scores');
 const zoom = document.querySelector('#zoom');
 const header = document.querySelector('header');
 function fit() {
-  const available = Math.max(320, window.innerHeight - header.offsetHeight - statusLine.offsetHeight - 2);
+  const available = Math.max(320, (1 + selectedModels().length) * 140, window.innerHeight - header.offsetHeight - statusLine.offsetHeight - 2);
   scores.style.height = Math.floor(available * Number(zoom.value)) + 'px';
 }
 zoom.onchange = fit;
@@ -61,10 +63,16 @@ function filterScores() {
     lane.row.hidden = lane.id !== 'gt' && !selected.includes(lane.id === 'new' ? 'astra' : lane.id);
   }
   visibleLanes = lanes.filter(l => !l.row.hidden);
+  // Each full score can be several megabytes. Fetch hidden alternatives on demand.
+  for (const lane of visibleLanes) {
+    if (!lane.img.hasAttribute('src')) lane.img.src = directory + lane.id + '.svg';
+  }
   scores.style.gridTemplateRows = visibleLanes.map(l =>
     'minmax(0,' + (piece.fitRows ? l.height / 1000 : 1) + 'fr)').join(' ');
   if (ready && !audio.error) {
-    const note = chooser.value === 'lintao04' ? 'The first note sounds at 0:06. ' : '';
+    const note = chooser.value === 'lintao04' ? 'The first note sounds at 0:06. ' :
+      chooser.value === 'shi05m' && selected.some(id => id === 'newmodel' || id === 'newlight')
+        ? 'Both new scores omit the first keystroke at 0.50 s. ' : '';
     const detail = piece.fitRows && selected.includes('duet')
       ? 'DuET places some later notes in earlier bars, so its score jumps back near 5:49, 7:58 and 8:16.'
       : 'The score scrolls between notes and stops at the last keystroke.';
@@ -76,7 +84,7 @@ function filterScores() {
 models.onchange = () => {
   const url = new URL(location.href);
   const selected = selectedModels();
-  if (selected.length === checks.length) url.searchParams.delete('models');
+  if (checks.every(input => input.checked === input.defaultChecked)) url.searchParams.delete('models');
   else url.searchParams.set('models', selected.join(',') || 'none');
   history.replaceState(null, '', url);
   filterScores();
@@ -149,16 +157,17 @@ for (const event of ['seeked','seeking','timeupdate','pause','ended']) audio.add
 document.querySelector('#speed').onchange = e => {audio.playbackRate=Number(e.target.value);};
 audio.addEventListener('error', () => {statusLine.textContent='Could not load the performance audio. Reload the page to try again.';});
 async function load() {
-  const response = await fetch(directory + 'timing.json');
+  const response = await fetch(directory + 'timing.json?v=8');
   if (!response.ok) throw Error('timing');
   const timing = await response.json();
-  const names = {gt:'Reference',new:'GPT 6.3 Astra',duet:'DuET',m2st:piece.m2stName || 'M2ST'};
+  const names = {gt:'Reference',newmodel:'new model',newlight:'new model light',new:'GPT 6.3 Astra',duet:'DuET',m2st:piece.m2stName || 'M2ST'};
   for (const [id,title] of Object.entries(names)) {
     const row = document.querySelector('#lane').content.firstElementChild.cloneNode(true);
     row.querySelector('h2').textContent=title;
     if (piece.fitRows) row.querySelector('h2').style.textWrap='balance';
     const view=row.querySelector('.window'), img=view.querySelector('img');
-    img.src=directory+id+'.svg'; img.alt=title+' full score';
+    img.alt=title+' full score';
+    img.onerror=()=>{statusLine.textContent='Could not load the '+title+' score. Reload the page to try again.';};
     const lane={id,row,...timing[id],img,window:view,label:row.querySelector('.bar')};
     let start = 0;
     lane.runs = (lane.runLengths || [lane.points.length]).map(length => {
@@ -180,7 +189,7 @@ async function load() {
   jump.replaceChildren(...Array.from(starts.keys(),b=>new Option(String(b),String(b))));
   jump.onchange=()=>{audio.currentTime=starts.get(Number(jump.value));paint();};
   new ResizeObserver(layout).observe(document.querySelector('main'));
-  await Promise.all(lanes.map(l=>l.img.decode()));
+  await Promise.all(visibleLanes.map(l=>l.img.decode()));
   ready = true;
   filterScores();
   jump.disabled = false;
@@ -195,7 +204,7 @@ resultsButton.onclick = async () => {
   body.textContent = 'Loading…';
   try {
     if (!metricSystems) {
-      const response = await fetch(directory + 'metrics.json');
+      const response = await fetch(directory + 'metrics.json?v=8');
       if (!response.ok) throw Error('metrics');
       metricSystems = (await response.json()).systems;
     }
@@ -227,3 +236,4 @@ resultsButton.onclick = async () => {
     body.textContent='Could not load the metrics. Use the link below to open the full results.';
   }
 };
+

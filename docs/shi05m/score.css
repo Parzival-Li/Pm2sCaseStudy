@@ -42,3 +42,11 @@ dialog{width:min(640px,96vw)}
   dialog td,dialog th{padding:4px 3px;font-size:12px}
   dialog h2{font-size:16px}
 }
+
+/* Allow full model names in the player and the comparison table. */
+.label h2{text-wrap:balance;line-height:1.18}
+#models label{white-space:nowrap}
+dialog{width:min(810px,96vw)}
+dialog thead th{vertical-align:bottom;line-height:1.2}
+@media(max-width:640px){#models span{display:none}#models label{min-height:28px}dialog th:first-child{position:sticky;left:0;background:white}}
+
