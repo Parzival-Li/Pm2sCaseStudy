@@ -50,3 +50,8 @@ dialog{width:min(810px,96vw)}
 dialog thead th{vertical-align:bottom;line-height:1.2}
 @media(max-width:640px){#models span{display:none}#models label{min-height:28px}dialog th:first-child{position:sticky;left:0;background:white}}
 
+
+.xml-file{font-size:12px;line-height:1.5;color:#175a45;margin-top:6px;text-decoration-thickness:1px;text-underline-offset:3px;align-self:flex-start}
+.xml-file:hover{color:#0d392c}
+dialog{width:min(980px,96vw)}
+@media(max-width:640px){.xml-file{font-size:11px}.label{min-width:0}.label h2{overflow-wrap:anywhere}}
