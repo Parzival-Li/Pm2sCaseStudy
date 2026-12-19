@@ -22,9 +22,10 @@ const directory = piece.directory;
 chooser.onchange = () => {
   const url = new URL(location.href);
   url.searchParams.set('piece', chooser.value);
-  if (pieces[chooser.value].astraBatch) {
-    url.searchParams.delete('models');
-    url.searchParams.delete('view');
+  if (pieces[chooser.value].astraBatch && url.searchParams.has('models')) {
+    const subset = url.searchParams.get('models').split(',').filter(v => ['t13','t13engraving','astra','astrav2','none'].includes(v));
+    if (subset.length) url.searchParams.set('models',subset.join(','));
+    else url.searchParams.delete('models');
   }
   url.searchParams.delete('example');
   location.assign(url);
@@ -32,23 +33,27 @@ chooser.onchange = () => {
 const resultsButton = document.querySelector('#results');
 const models = document.querySelector('#models');
 const checks = Array.from(models.querySelectorAll('input'));
-const variants = ['t13'];
+const variants = ['t13','t13engraving'];
 const experiment = document.querySelector('#ablation-dialog');
 const opener = document.querySelector('#ablation-open');
+opener.disabled = true;
 opener.onclick = () => experiment.showModal();
 const requestedModels = pageURL.searchParams.get('models')?.split(',');
 if (piece.astraBatch) {
-  const options = ['astra', 'astrav2'];
-  opener.hidden = true;
+  const options = ['t13','t13engraving','astra','astrav2'];
   document.querySelector('#batch-note').hidden = false;
-  const validSelection = requestedModels?.some(id => options.includes(id) || id === 'none');
-  for (const input of checks) {
-    const available = options.includes(input.value);
-    input.parentElement.hidden = !available;
-    input.defaultChecked = available;
-    input.checked = available && (!validSelection || requestedModels.includes(input.value));
+  const valid = requestedModels?.some(id => options.includes(id) || id === 'none');
+  for (const box of checks) {
+    const available=options.includes(box.value);
+    box.parentElement.hidden = !available;
+    box.defaultChecked = available;
+    box.checked = available && (!valid || requestedModels.includes(box.value));
   }
-} else if (requestedModels && (requestedModels.includes('none') || checks.some(b => requestedModels.includes(b.value)))) {
+  const mix=experiment.querySelector('[data-pick="t13,t13engraving,astra,duet"]');
+  mix.dataset.pick=options.join(',');
+  mix.textContent='Include both Astra scores';
+  experiment.querySelector('[data-pick="newlight,t13,t13engraving"]').hidden=true;
+} else if (requestedModels && (requestedModels.includes('none') || checks.some(c=>requestedModels.includes(c.value)))) {
   for (const input of checks) input.checked = requestedModels.includes(input.value);
 }
 function selectedModels() {
@@ -57,7 +62,7 @@ function selectedModels() {
 document.querySelector('#recording').textContent = [piece.performance, 'Performance MIDI', piece.split].filter(Boolean).join(' · ');
 document.querySelector('#metrics-title').textContent = [piece.performance, piece.split, 'Full-piece metrics'].filter(Boolean).join(' · ');
 document.querySelector('#parser-note').hidden = chooser.value !== 'albright04';
-document.querySelector('#metrics-data').href = directory + 'metrics.json?v=11';
+document.querySelector('#metrics-data').href = directory + 'metrics.json?v=13';
 document.title = chooser.selectedOptions[0].text + ' · Astra Prediction Cases';
 audio.src = directory + 'performance.m4a';
 const scores = document.querySelector('#scores');
@@ -193,7 +198,7 @@ for (const event of ['seeked','seeking','timeupdate','pause','ended']) audio.add
 document.querySelector('#speed').onchange = e => {audio.playbackRate=Number(e.target.value);};
 audio.addEventListener('error', () => {statusLine.textContent='Could not load the performance audio. Reload the page to try again.';});
 async function load() {
-  const response = await fetch(directory + 'timing.json?v=11');
+  const response = await fetch(directory + 'timing.json?v=13');
   if (!response.ok) throw Error('timing');
   const timing = await response.json();
   const complete = variants.every(id => timing[id]?.points?.length);
@@ -209,39 +214,52 @@ async function load() {
   document.querySelector('#ab-actions').hidden = !complete;
   document.querySelector('#ab-piece').textContent = complete
     ? piece.performance + ' · ' + piece.split + (piece.split === 'Training set' ? ' · Excluded from the test averages' : '')
-    : 'The table summarizes the full test set. Individual ablation scores for ' + piece.performance + ' are unavailable.';
-  const examples = document.querySelector('#ab-examples');
-  function jumpToExample(id) {
-    const ex = timing[id].example;
+    : 'The table summarizes the full test set. Individual engraving scores for ' + piece.performance + ' are unavailable.';
+  const examples=document.querySelector('#ab-examples');
+  const caseByName=Object.create(null);
+  function jumpToExample(ex) {
     audio.pause();
-    if (audio.readyState >= 1) audio.currentTime = ex.time;
-    else audio.addEventListener('loadedmetadata', () => { audio.currentTime = ex.time; }, {once:true});
-    paint();
+    const move=()=>{audio.currentTime=ex.time;paint();};
+    if(audio.readyState>=1) move();
+    else audio.addEventListener('loadedmetadata',move,{once:true});
   }
-  if (complete) for (const id of variants) {
-    const ex = timing[id].example;
-    if (!ex) continue;
-    const button = document.createElement('button');
-    button.type = 'button';
-    const stamp = Math.floor(ex.time/60) + ':' + (ex.time%60).toFixed(1).padStart(4,'0');
-    const label = document.createElement('b');
-    label.textContent = id.toUpperCase() + ' · ' + stamp + ' · Ref. bar ' + ex.ref;
-    const change = document.createElement('span');
-    change.textContent = ex.pitch + ' · ' + ex.attribute + ' · ' + ex.light + ' → ' + ex.variant;
-    button.append(label,change);
-    button.onclick = () => {
-      for (const box of checks) box.checked = ['newlight',id].includes(box.value);
+  for(const ex of timing.t13engraving?.examples || []) {
+    const id=ex.title.split(' · ').pop().toLowerCase().replaceAll(' ','-');
+    caseByName[id]=ex;
+    const btn=document.createElement('button');
+    btn.type='button';
+    const label=document.createElement('b');
+    const tenth=Math.round(ex.time*10);
+    const stamp=Math.floor(tenth/600)+':'+((tenth%600)/10).toFixed(1).padStart(4,'0');
+    label.textContent=ex.title+' · '+stamp+' · '+(ex.ref===0?'Ref. pickup':'Ref. bar '+ex.ref);
+    const note=document.createElement('span');
+    note.textContent=ex.detail;
+    btn.append(label,note);
+    btn.onclick=()=>{
+      for (const box of checks) box.checked=variants.includes(box.value);
       experiment.close();
       models.onchange();
-      const target = new URL(location.href);
+      const target=new URL(location.href);
       target.searchParams.set('example',id);
       history.replaceState(null,'',target);
-      jumpToExample(id);
+      jumpToExample(ex);
     };
-    examples.append(button);
+    examples.append(btn);
   }
-  document.querySelector('#ab-cases').hidden = !examples.childElementCount;
-  const names = {gt:'Reference',newlight:'new model light',t13:'T13',new:'GPT 6.3 Astra',astrav2:'Astra 6.3 v2',duet:'DuET',m2st:piece.m2stName || 'M2ST'};
+  document.querySelector('#ab-cases').hidden=!examples.childElementCount;
+  const notation=document.querySelector('#notation tbody');
+  if(complete) {
+    getMetrics().then(data=>{
+      for(const id of variants){
+        const d=data[id].notation;
+        const row=notation.insertRow();
+        const th=document.createElement('th');
+        th.scope='row'; th.textContent=id==='t13'?'T13':'T13 engraving'; row.append(th);
+        for(const v of [d.splitbar,d.flags+' / '+d.short,d.clef,d.slur]) row.insertCell().textContent=v;
+      }
+    }).catch(()=>{notation.insertRow().insertCell().textContent='Could not load this recording.';});
+  }
+  const names = {gt:'Reference',newlight:'new model light',t13:'T13',t13engraving:'T13 engraving',new:'GPT 6.3 Astra',astrav2:'Astra 6.3 v2',duet:'DuET',m2st:piece.m2stName || 'M2ST'};
   for (const [id,title] of Object.entries(names)) {
     if (!timing[id] || (!complete && variants.includes(id))) continue;
     const row = document.querySelector('#lane').content.firstElementChild.cloneNode(true);
@@ -286,23 +304,28 @@ async function load() {
   filterScores();
   jump.disabled = false;
   const example = pageURL.searchParams.get('example');
-  if (variants.includes(example) && timing[example]?.example && selectedModels().includes(example)) jumpToExample(example);
-  if (!piece.astraBatch && pageURL.searchParams.get('view') === 'ablations' && !experiment.open) experiment.showModal();
+  if (example==='t13' && timing.t13?.example) jumpToExample(timing.t13.example);
+  if (Object.hasOwn(caseByName,example)) jumpToExample(caseByName[example]);
+  opener.disabled = false;
+  if (['ablations','engraving'].includes(pageURL.searchParams.get('view')) && !experiment.open) experiment.showModal();
 }
 load().catch(()=>{statusLine.textContent='Could not load the scores or timing data. Reload the page to try again.';});
 
-let metricSystems;
+let metricSystems, metricRequest;
+function getMetrics() {
+  if(!metricRequest) metricRequest=fetch(directory+'metrics.json?v=13').then(response=>{
+    if(!response.ok) throw Error('metrics');
+    return response.json();
+  }).then(json=>metricSystems=json.systems).catch(error=>{metricRequest=null;throw error;});
+  return metricRequest;
+}
 resultsButton.onclick = async () => {
   const body = document.querySelector('#tables');
   document.querySelector('#metrics').showModal();
   const selected = selectedModels();
   body.textContent = 'Loading…';
   try {
-    if (!metricSystems) {
-      const response = await fetch(directory + 'metrics.json?v=11');
-      if (!response.ok) throw Error('metrics');
-      metricSystems = (await response.json()).systems;
-    }
+    await getMetrics();
     const groups = [
       ['MUSTER', 'muster', ['PitchER','MissRate','ExtraRate','OnsetER','OffsetER','MeanER']],
       ['ScoreSimilarity', 'score_similarity', ['NoteDeletion','NoteInsertion','NoteDuration','NoteSpelling','StaffAssignment','StemDirection','Beams','Clef','KeySignature','TimeSignature','Voice','Tie']],

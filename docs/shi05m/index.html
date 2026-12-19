@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Astra Prediction Cases</title>
-  <link rel="stylesheet" href="score.css?v=11">
+  <link rel="stylesheet" href="score.css?v=13">
 </head>
 <body>
 <header>
@@ -20,8 +20,9 @@
     </select>
     <div id="models" role="group" aria-label="Models to display">
       <span>Models</span>
-      <label><input type="checkbox" value="newlight" checked>new model light</label>
+      <label><input type="checkbox" value="newlight">new model light</label>
       <label hidden title="9 event layers and 4 time layers"><input type="checkbox" value="t13" checked>T13</label>
+      <label hidden title="T13 with a learned notation readout and metrical decoding"><input type="checkbox" value="t13engraving" checked>T13 engraving</label>
       <label><input type="checkbox" value="astra">GPT 6.3 Astra</label>
       <label><input type="checkbox" value="astrav2">Astra 6.3 v2</label>
       <label><input type="checkbox" value="duet">DuET</label>
@@ -40,7 +41,7 @@
     <label>Zoom <select id="zoom">
       <option value="1">Fit to screen</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="1.75">175%</option><option value="2">200%</option>
     </select></label>
-    <button type="button" id="ablation-open" aria-haspopup="dialog">Light and T13</button>
+    <button type="button" id="ablation-open" aria-haspopup="dialog">Engraving cases</button>
     <button type="button" id="results" hidden>Compare metrics</button>
   </div>
 </header>
@@ -52,34 +53,40 @@
   <p>Lower error rates and higher F1 scores are better. A dash indicates an unavailable or undefined result. <span id="duet-note">DuET metrics use the evaluation XML. The player shows the official readable score.</span></p>
   <p id="parser-note" hidden>ScoreSimilarity flagged an octave shift while reading the reference score. All models were evaluated against the same original score.</p>
   <p id="version-note" hidden>For Teo06M, the first Astra score shown here is a separate case-study export (MeanER 15.07%). The original 59-performance run scored 19.68% on this performance. Astra 6.3 v2 uses the same XML here and in the test results.</p>
-  <p id="batch-note" hidden>Both predictions come from the 59-performance test run. The player and the metrics use the same downloadable MusicXML files.</p>
+  <p id="batch-note" hidden>All four predictions come from the 59-performance test. The player and the metrics use the same downloadable MusicXML files.</p>
   <div id="tables"></div>
   <p><a id="metrics-data">Full results and file checksums (JSON)</a></p>
 </dialog>
 <dialog id="ablation-dialog" aria-labelledby="ablation-title">
   <form method="dialog"><button>Close</button></form>
-  <h2 id="ablation-title">Light and T13</h2>
+  <h2 id="ablation-title">T13 engraving</h2>
   <p class="ab-scope" id="ab-piece"></p>
   <div id="ab-actions" hidden>
-    <button type="button" data-pick="newlight,t13">Compare Light and T13</button>
-    <button type="button" data-pick="t13,astra,duet">Compare T13, Astra and DuET</button>
-    <button type="button" data-pick="default">Restore defaults</button>
+    <button type="button" data-pick="t13,t13engraving">Compare both T13 scores</button>
+    <button type="button" data-pick="t13,t13engraving,astra,duet">Include Astra and DuET</button>
+    <button type="button" data-pick="newlight,t13,t13engraving">Include Light</button>
   </div>
   <div id="ab-cases" hidden>
     <h3>Jump to a difference</h3>
-    <p>Each button brings up the reference, Light and one variant at the same keystroke. These examples show changes in notation. They do not establish which score is correct.</p>
+    <p>Follow the same keystroke in the reference and both versions of T13. Bar numbers refer to the reference. The examples include changes you may prefer in the original.</p>
     <div id="ab-examples"></div>
   </div>
+  <h3>On this recording</h3>
+  <div class="ab-scroll" tabindex="0" aria-label="Score details for this recording">
+    <table id="notation"><thead><tr><th scope="col">Score</th><th scope="col">Ties across bars</th><th scope="col">Isolated short notes</th><th scope="col">Clef changes</th><th scope="col">Slurs</th></tr></thead><tbody></tbody></table>
+  </div>
+  <p>Counts cover the whole piece. Each tied pitch is counted once per barline crossed. Isolated short notes are eighth notes or shorter with a separate flag, counting a chord once. Lower counts are not always better.</p>
   <h3>ASAP test set · 59 performances · 14 works</h3>
-  <div class="ab-scroll" tabindex="0" aria-label="Test set results">
-    <table>
-      <thead><tr><th scope="col">Model</th><th scope="col">Event layers</th><th scope="col">Time layers</th><th scope="col">Input dims</th><th scope="col">Parameters</th><th scope="col">MeanER ↓</th><th scope="col">Trill F1 ↑</th><th scope="col">Grace F1 ↑</th></tr></thead>
-      <tbody><tr><th scope="row">Light</th><td>9</td><td>6</td><td>472</td><td>1,847,880</td><td>7.803</td><td>54.16</td><td>27.00</td></tr>
-      <tr><th scope="row">T13</th><td>9</td><td>4</td><td>316</td><td>1,628,488</td><td>7.852</td><td>53.98</td><td>27.05</td></tr>
+  <div class="ab-scroll" tabindex="0" aria-label="Test results">
+    <table id="overall"><thead><tr><th scope="col">Model</th><th scope="col">Parameters</th><th scope="col">MeanER ↓</th><th scope="col">Stems ↓</th><th scope="col">Beams ↓</th><th scope="col">Trill F1 ↑</th></tr></thead>
+      <tbody><tr><th scope="row">new model light</th><td>1,847,880</td><td>7.803</td><td>25.25</td><td>37.02</td><td>54.16</td></tr>
+<tr><th scope="row">T13</th><td>1,628,488</td><td>7.852</td><td>25.36</td><td>36.40</td><td>53.98</td></tr>
+<tr><th scope="row">T13 engraving</th><td>1,736,367</td><td>7.872</td><td>24.20</td><td>31.07</td><td>53.98</td></tr></tbody>
     </table>
   </div>
-  <p>MeanER averages the MUSTER error rates across performances. Trill and grace note F1 use pooled ScoreSimilarity counts. All three scores are percentages.</p>
-  <p>T13 removes the pulse features, padding and two time layers from Light.</p>
+  <p>MeanER comes from MUSTER. Stem and beam errors are averaged across performances. Trill F1 pools ScoreSimilarity counts. All rates are percentages.</p>
+  <p>T13 engraving keeps the original T13 weights and adds a trained notation model. It revisits the first keystroke, adjusts a small share of timing gaps and writes beams, ties, accidentals and clefs. Tempo and dynamics are estimates from the performance.</p>
+<p>With the new rules alone, beam error was 33.50% and stem error was 24.20%. Adding the trained network brought them to 31.07% and 24.20%, respectively. Voice error rose from 25.64% in T13 to 31.20% in T13 engraving.</p>
 </dialog>
 <template id="lane">
   <section>
@@ -87,7 +94,7 @@
     <div class="window"><img alt="" draggable="false"><i aria-hidden="true"></i></div>
   </section>
 </template>
-<script src="score.js?v=12" defer></script>
+<script src="score.js?v=13" defer></script>
 </body>
 </html>
 

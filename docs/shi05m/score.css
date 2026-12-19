@@ -67,7 +67,15 @@ dialog{width:min(980px,96vw)}
 .ab-scroll{overflow-x:auto}
 .ab-scroll table{min-width:655px}
 .ab-scroll th,.ab-scroll td{padding-block:8px}
-.ab-scroll td:nth-child(6){background:#edf6f0;font-weight:600}
+.ab-scroll tbody tr:last-child td, .ab-scroll tbody tr:last-child th{background:#edf6f0;color:#164e40;font-weight:600}
+#ablation-dialog .ab-scroll table{margin:6px 0 4px;min-width:600px}
+.ab-scroll+p{margin:6px 0 0;color:#52655c}
+.label h2{line-height:1.14}
+#models label:has(input[value="t13engraving"]:checked){background:#dbefe6;border-color:#589781}
+#models input:focus-visible,button:focus-visible{outline:2px solid #8a5809;outline-offset:2px}
+#scores .label{padding-inline:clamp(8px,1vw,18px)}
+#scores .label h2{overflow-wrap:normal;word-break:normal;font-size:clamp(14px,1.43vw,21px)}
+@media(max-width:720px){#ab-examples{grid-template-columns:1fr}#scores section{grid-template-columns:97px 1fr}#scores .label h2{font-size:13px}}
 #tables table{font-variant-numeric:tabular-nums}
 #tables thead th:not(:first-child){min-width:68px}
 #tables th:first-child,.ab-scroll th:first-child{position:sticky;left:0;background:white;text-align:left}
@@ -81,4 +89,8 @@ dialog{width:min(980px,96vw)}
 #ab-examples button:hover{background:#e4f1ea;border-color:#63957c}
 #ab-examples b{display:block;color:#165f4b}
 @media(max-width:640px){#ab-examples{grid-template-columns:1fr}}
+
+@media(max-width:640px){#ab-examples{grid-template-columns:1fr}#ablation-dialog{padding:14px}}
+
+#models label[hidden],#ab-actions button[hidden]{display:none}
 
