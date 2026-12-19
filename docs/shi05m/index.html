@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Astra Prediction Cases</title>
-  <link rel="stylesheet" href="score.css?v=10">
+  <link rel="stylesheet" href="score.css?v=11">
 </head>
 <body>
 <header>
@@ -19,14 +19,10 @@
     </select>
     <div id="models" role="group" aria-label="Models to display">
       <span>Models</span>
-      <label><input type="checkbox" value="newmodel" checked>new model</label>
       <label><input type="checkbox" value="newlight" checked>new model light</label>
-      <label hidden title="9 event layers and 6 time layers, no pulse features"><input type="checkbox" value="p15">P15</label>
-      <label hidden title="9 event layers and 4 time layers"><input type="checkbox" value="t13">T13</label>
-      <label hidden title="9 event layers and 3 time layers"><input type="checkbox" value="t12">T12</label>
-      <label hidden title="5 event layers and 4 time layers"><input type="checkbox" value="d9">D9</label>
+      <label hidden title="9 event layers and 4 time layers"><input type="checkbox" value="t13" checked>T13</label>
       <label><input type="checkbox" value="astra">GPT 6.3 Astra</label>
-      <label><input type="checkbox" value="astrav2" checked>Astra 6.3 v2</label>
+      <label><input type="checkbox" value="astrav2">Astra 6.3 v2</label>
       <label><input type="checkbox" value="duet">DuET</label>
       <label><input type="checkbox" value="m2st">M2ST</label>
     </div>
@@ -43,7 +39,7 @@
     <label>Zoom <select id="zoom">
       <option value="1">Fit to screen</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="1.75">175%</option><option value="2">200%</option>
     </select></label>
-    <button type="button" id="ablation-open" aria-haspopup="dialog">Light ablations</button>
+    <button type="button" id="ablation-open" aria-haspopup="dialog">Light and T13</button>
     <button type="button" id="results" hidden>Compare metrics</button>
   </div>
 </header>
@@ -60,11 +56,11 @@
 </dialog>
 <dialog id="ablation-dialog" aria-labelledby="ablation-title">
   <form method="dialog"><button>Close</button></form>
-  <h2 id="ablation-title">Light ablations</h2>
+  <h2 id="ablation-title">Light and T13</h2>
   <p class="ab-scope" id="ab-piece"></p>
   <div id="ab-actions" hidden>
-    <button type="button" data-pick="newlight,p15,t13">Compare Light, P15 and T13</button>
-    <button type="button" data-pick="newlight,p15,t13,t12,d9">Compare all five</button>
+    <button type="button" data-pick="newlight,t13">Compare Light and T13</button>
+    <button type="button" data-pick="t13,astra,duet">Compare T13, Astra and DuET</button>
     <button type="button" data-pick="default">Restore defaults</button>
   </div>
   <div id="ab-cases" hidden>
@@ -77,14 +73,11 @@
     <table>
       <thead><tr><th scope="col">Model</th><th scope="col">Event layers</th><th scope="col">Time layers</th><th scope="col">Input dims</th><th scope="col">Parameters</th><th scope="col">MeanER ↓</th><th scope="col">Trill F1 ↑</th><th scope="col">Grace F1 ↑</th></tr></thead>
       <tbody><tr><th scope="row">Light</th><td>9</td><td>6</td><td>472</td><td>1,847,880</td><td>7.803</td><td>54.16</td><td>27.00</td></tr>
-      <tr><th scope="row">P15</th><td>9</td><td>6</td><td>316</td><td>1,826,376</td><td>7.801</td><td>53.95</td><td>27.05</td></tr>
       <tr><th scope="row">T13</th><td>9</td><td>4</td><td>316</td><td>1,628,488</td><td>7.852</td><td>53.98</td><td>27.05</td></tr>
-      <tr><th scope="row">T12</th><td>9</td><td>3</td><td>316</td><td>1,529,544</td><td>7.998</td><td>54.05</td><td>26.89</td></tr>
-      <tr><th scope="row">D9</th><td>5</td><td>4</td><td>460</td><td>1,251,144</td><td>8.094</td><td>53.50</td><td>24.21</td></tr></tbody>
     </table>
   </div>
   <p>MeanER averages the MUSTER error rates across performances. Trill and grace note F1 use pooled ScoreSimilarity counts. All three scores are percentages.</p>
-  <p><b>P15</b> drops the pulse features and padding. <b>T13</b> and <b>T12</b> also remove two and three time layers, respectively. <b>D9</b> keeps the pulse features and reduces both stacks.</p>
+  <p>T13 removes the pulse features, padding and two time layers from Light.</p>
 </dialog>
 <template id="lane">
   <section>
@@ -92,7 +85,7 @@
     <div class="window"><img alt="" draggable="false"><i aria-hidden="true"></i></div>
   </section>
 </template>
-<script src="score.js?v=10" defer></script>
+<script src="score.js?v=11" defer></script>
 </body>
 </html>
 

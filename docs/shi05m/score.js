@@ -27,12 +27,12 @@ chooser.onchange = () => {
 const resultsButton = document.querySelector('#results');
 const models = document.querySelector('#models');
 const checks = Array.from(models.querySelectorAll('input'));
-const variants = ['p15','t13','t12','d9'];
+const variants = ['t13'];
 const experiment = document.querySelector('#ablation-dialog');
 const opener = document.querySelector('#ablation-open');
 opener.onclick = () => experiment.showModal();
 const requestedModels = pageURL.searchParams.get('models')?.split(',');
-if (requestedModels) {
+if (requestedModels && (requestedModels.includes('none') || checks.some(b => requestedModels.includes(b.value)))) {
   for (const input of checks) input.checked = requestedModels.includes(input.value);
 }
 function selectedModels() {
@@ -41,7 +41,7 @@ function selectedModels() {
 document.querySelector('#recording').textContent = [piece.performance, 'Performance MIDI', piece.split].filter(Boolean).join(' · ');
 document.querySelector('#metrics-title').textContent = [piece.performance, piece.split, 'Full-piece metrics'].filter(Boolean).join(' · ');
 document.querySelector('#parser-note').hidden = chooser.value !== 'albright04';
-document.querySelector('#metrics-data').href = directory + 'metrics.json?v=10';
+document.querySelector('#metrics-data').href = directory + 'metrics.json?v=11';
 document.title = chooser.selectedOptions[0].text + ' · Astra Prediction Cases';
 audio.src = directory + 'performance.m4a';
 const scores = document.querySelector('#scores');
@@ -175,7 +175,7 @@ for (const event of ['seeked','seeking','timeupdate','pause','ended']) audio.add
 document.querySelector('#speed').onchange = e => {audio.playbackRate=Number(e.target.value);};
 audio.addEventListener('error', () => {statusLine.textContent='Could not load the performance audio. Reload the page to try again.';});
 async function load() {
-  const response = await fetch(directory + 'timing.json?v=10');
+  const response = await fetch(directory + 'timing.json?v=11');
   if (!response.ok) throw Error('timing');
   const timing = await response.json();
   const complete = variants.every(id => timing[id]?.points?.length);
@@ -223,7 +223,7 @@ async function load() {
     examples.append(button);
   }
   document.querySelector('#ab-cases').hidden = !examples.childElementCount;
-  const names = {gt:'Reference',newmodel:'new model',newlight:'new model light',p15:'P15',t13:'T13',t12:'T12',d9:'D9',new:'GPT 6.3 Astra',astrav2:'Astra 6.3 v2',duet:'DuET',m2st:piece.m2stName || 'M2ST'};
+  const names = {gt:'Reference',newlight:'new model light',t13:'T13',new:'GPT 6.3 Astra',astrav2:'Astra 6.3 v2',duet:'DuET',m2st:piece.m2stName || 'M2ST'};
   for (const [id,title] of Object.entries(names)) {
     if (!complete && variants.includes(id)) continue;
     const row = document.querySelector('#lane').content.firstElementChild.cloneNode(true);
@@ -280,7 +280,7 @@ resultsButton.onclick = async () => {
   body.textContent = 'Loading…';
   try {
     if (!metricSystems) {
-      const response = await fetch(directory + 'metrics.json?v=10');
+      const response = await fetch(directory + 'metrics.json?v=11');
       if (!response.ok) throw Error('metrics');
       metricSystems = (await response.json()).systems;
     }
