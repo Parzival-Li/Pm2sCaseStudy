@@ -16,6 +16,7 @@
       <option value="teo06m">Schubert · Impromptu No. 1, D. 899</option>
       <option value="albright04">Liszt · La campanella</option>
       <option value="lintao04">Chopin · Ballade No. 1, Op. 23</option>
+      <option value="shilyaev03">Brahms · Intermezzo, Op. 118 No. 2</option>
     </select>
     <div id="models" role="group" aria-label="Models to display">
       <span>Models</span>
@@ -51,6 +52,7 @@
   <p>Lower error rates and higher F1 scores are better. A dash indicates an unavailable or undefined result. <span id="duet-note">DuET metrics use the evaluation XML. The player shows the official readable score.</span></p>
   <p id="parser-note" hidden>ScoreSimilarity flagged an octave shift while reading the reference score. All models were evaluated against the same original score.</p>
   <p id="version-note" hidden>For Teo06M, the first Astra score shown here is a separate case-study export (MeanER 15.07%). The original 59-performance run scored 19.68% on this performance. Astra 6.3 v2 uses the same XML here and in the test results.</p>
+  <p id="batch-note" hidden>Both predictions come from the 59-performance test run. The player and the metrics use the same downloadable MusicXML files.</p>
   <div id="tables"></div>
   <p><a id="metrics-data">Full results and file checksums (JSON)</a></p>
 </dialog>
@@ -85,7 +87,7 @@
     <div class="window"><img alt="" draggable="false"><i aria-hidden="true"></i></div>
   </section>
 </template>
-<script src="score.js?v=11" defer></script>
+<script src="score.js?v=12" defer></script>
 </body>
 </html>
 

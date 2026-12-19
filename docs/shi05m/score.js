@@ -4,6 +4,7 @@ const jump = document.querySelector('#jump');
 const statusLine = document.querySelector('#status');
 const chooser = document.querySelector('#piece');
 const pieces = {
+  shilyaev03: {performance:'Shilyaev03', directory:'shilyaev03/', hasMetrics:true, split:'Test set · Batch predictions', astraBatch:true},
   shi05m: {performance:'Shi05M', directory:'./', hasMetrics:true, split:'Test set'},
   teo06m: {performance:'Teo06M', directory:'teo06m/', hasMetrics:true, split:'Test set'},
   lintao04: {performance:'LinTao04', directory:'lintao04/', fitRows:true, hasMetrics:true, split:'Test set', m2stName:'M2ST (original)'},
@@ -21,6 +22,10 @@ const directory = piece.directory;
 chooser.onchange = () => {
   const url = new URL(location.href);
   url.searchParams.set('piece', chooser.value);
+  if (pieces[chooser.value].astraBatch) {
+    url.searchParams.delete('models');
+    url.searchParams.delete('view');
+  }
   url.searchParams.delete('example');
   location.assign(url);
 };
@@ -32,7 +37,18 @@ const experiment = document.querySelector('#ablation-dialog');
 const opener = document.querySelector('#ablation-open');
 opener.onclick = () => experiment.showModal();
 const requestedModels = pageURL.searchParams.get('models')?.split(',');
-if (requestedModels && (requestedModels.includes('none') || checks.some(b => requestedModels.includes(b.value)))) {
+if (piece.astraBatch) {
+  const options = ['astra', 'astrav2'];
+  opener.hidden = true;
+  document.querySelector('#batch-note').hidden = false;
+  const validSelection = requestedModels?.some(id => options.includes(id) || id === 'none');
+  for (const input of checks) {
+    const available = options.includes(input.value);
+    input.parentElement.hidden = !available;
+    input.defaultChecked = available;
+    input.checked = available && (!validSelection || requestedModels.includes(input.value));
+  }
+} else if (requestedModels && (requestedModels.includes('none') || checks.some(b => requestedModels.includes(b.value)))) {
   for (const input of checks) input.checked = requestedModels.includes(input.value);
 }
 function selectedModels() {
@@ -80,7 +96,9 @@ function filterScores() {
     const note = chooser.value === 'lintao04' ? 'The first note sounds at 0:06. ' :
       chooser.value === 'shi05m' && missingStart.length
         ? missingStart.map(l => l.row.querySelector('h2').textContent).join(', ') + (missingStart.length === 1 ? ' starts' : ' start') + ' after the first keystroke at 0.50 s. ' : '';
-    const detail = piece.fitRows && selected.includes('duet')
+    const detail = piece.astraBatch
+      ? 'The reference repeats bars 49–56. Each prediction keeps its own bar numbers.'
+      : piece.fitRows && selected.includes('duet')
       ? 'DuET places some later notes in earlier bars, so its score jumps back near 5:49, 7:58 and 8:16.'
       : 'The score scrolls between notes and stops at the last keystroke.';
     statusLine.textContent = note + 'Click any score to jump to that point. ' + detail;
@@ -185,7 +203,7 @@ async function load() {
       if (!complete) box.checked = false;
     }
   }
-  if (requestedModels && !complete && requestedModels.some(id => variants.includes(id))) {
+  if (!piece.astraBatch && requestedModels && !complete && requestedModels.some(id => variants.includes(id))) {
     checks.find(input => input.value === 'newlight').checked = true;
   }
   document.querySelector('#ab-actions').hidden = !complete;
@@ -225,14 +243,15 @@ async function load() {
   document.querySelector('#ab-cases').hidden = !examples.childElementCount;
   const names = {gt:'Reference',newlight:'new model light',t13:'T13',new:'GPT 6.3 Astra',astrav2:'Astra 6.3 v2',duet:'DuET',m2st:piece.m2stName || 'M2ST'};
   for (const [id,title] of Object.entries(names)) {
-    if (!complete && variants.includes(id)) continue;
+    if (!timing[id] || (!complete && variants.includes(id))) continue;
     const row = document.querySelector('#lane').content.firstElementChild.cloneNode(true);
     row.querySelector('h2').textContent=title;
-    if (id === 'astrav2' || id === 'newlight' || variants.includes(id)) {
+    if ((piece.astraBatch && id === 'new') || id === 'astrav2' || id === 'newlight' || variants.includes(id)) {
+      const fileId = id === 'new' ? 'astra' : id;
       const link = document.createElement('a');
       link.className = 'xml-file';
-      link.href = directory + id + '.musicxml';
-      link.download = piece.performance + '-' + (id === 'astrav2' ? 'astra-6.3-v2' : id) + '.musicxml';
+      link.href = directory + fileId + '.musicxml';
+      link.download = piece.performance + '-' + (id === 'astrav2' ? 'astra-6.3-v2' : fileId) + '.musicxml';
       link.textContent = 'MusicXML ↓';
       link.setAttribute('aria-label', 'Download ' + title + ' MusicXML for ' + piece.performance);
       row.querySelector('.label').append(link);
@@ -268,7 +287,7 @@ async function load() {
   jump.disabled = false;
   const example = pageURL.searchParams.get('example');
   if (variants.includes(example) && timing[example]?.example && selectedModels().includes(example)) jumpToExample(example);
-  if (pageURL.searchParams.get('view') === 'ablations' && !experiment.open) experiment.showModal();
+  if (!piece.astraBatch && pageURL.searchParams.get('view') === 'ablations' && !experiment.open) experiment.showModal();
 }
 load().catch(()=>{statusLine.textContent='Could not load the scores or timing data. Reload the page to try again.';});
 
