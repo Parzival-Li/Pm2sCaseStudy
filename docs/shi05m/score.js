@@ -21,22 +21,27 @@ const directory = piece.directory;
 chooser.onchange = () => {
   const url = new URL(location.href);
   url.searchParams.set('piece', chooser.value);
+  url.searchParams.delete('example');
   location.assign(url);
 };
 const resultsButton = document.querySelector('#results');
 const models = document.querySelector('#models');
 const checks = Array.from(models.querySelectorAll('input'));
+const variants = ['p15','t13','t12','d9'];
+const experiment = document.querySelector('#ablation-dialog');
+const opener = document.querySelector('#ablation-open');
+opener.onclick = () => experiment.showModal();
 const requestedModels = pageURL.searchParams.get('models')?.split(',');
 if (requestedModels) {
   for (const input of checks) input.checked = requestedModels.includes(input.value);
 }
 function selectedModels() {
-  return checks.filter(input => input.checked).map(input => input.value);
+  return checks.filter(input => input.checked && !input.parentElement.hidden).map(input => input.value);
 }
 document.querySelector('#recording').textContent = [piece.performance, 'Performance MIDI', piece.split].filter(Boolean).join(' · ');
 document.querySelector('#metrics-title').textContent = [piece.performance, piece.split, 'Full-piece metrics'].filter(Boolean).join(' · ');
 document.querySelector('#parser-note').hidden = chooser.value !== 'albright04';
-document.querySelector('#metrics-data').href = directory + 'metrics.json?v=9';
+document.querySelector('#metrics-data').href = directory + 'metrics.json?v=10';
 document.title = chooser.selectedOptions[0].text + ' · Astra Prediction Cases';
 audio.src = directory + 'performance.m4a';
 const scores = document.querySelector('#scores');
@@ -57,7 +62,7 @@ let visibleLanes = [];
 let ready = false;
 function filterScores() {
   const selected = selectedModels();
-  resultsButton.hidden = !piece.hasMetrics || !selected.length;
+  resultsButton.hidden = !lanes.length || !piece.hasMetrics || !selected.length;
   document.querySelector('#duet-note').hidden = !selected.includes('duet');
   document.querySelector('#version-note').hidden = chooser.value !== 'teo06m' || !selected.includes('astra');
   for (const lane of lanes) {
@@ -71,9 +76,10 @@ function filterScores() {
   scores.style.gridTemplateRows = visibleLanes.map(l =>
     'minmax(0,' + (piece.fitRows ? l.height / 1000 : 1) + 'fr)').join(' ');
   if (ready && !audio.error) {
+    const missingStart = visibleLanes.filter(l => l.id !== 'gt' && l.points[0][0] > .64);
     const note = chooser.value === 'lintao04' ? 'The first note sounds at 0:06. ' :
-      chooser.value === 'shi05m' && selected.some(id => id === 'newmodel' || id === 'newlight')
-        ? 'The new model and new model light scores omit the first keystroke at 0.50 s. ' : '';
+      chooser.value === 'shi05m' && missingStart.length
+        ? missingStart.map(l => l.row.querySelector('h2').textContent).join(', ') + (missingStart.length === 1 ? ' starts' : ' start') + ' after the first keystroke at 0.50 s. ' : '';
     const detail = piece.fitRows && selected.includes('duet')
       ? 'DuET places some later notes in earlier bars, so its score jumps back near 5:49, 7:58 and 8:16.'
       : 'The score scrolls between notes and stops at the last keystroke.';
@@ -85,11 +91,22 @@ function filterScores() {
 models.onchange = () => {
   const url = new URL(location.href);
   const selected = selectedModels();
+  url.searchParams.delete('example');
+  url.searchParams.delete('view');
   if (checks.every(input => input.checked === input.defaultChecked)) url.searchParams.delete('models');
   else url.searchParams.set('models', selected.join(',') || 'none');
   history.replaceState(null, '', url);
   filterScores();
 };
+for (const opt of experiment.querySelectorAll('[data-pick]')) {
+  opt.onclick = () => {
+    const selection = opt.dataset.pick.split(',');
+    for (const box of checks) box.checked = opt.dataset.pick === 'default'
+      ? box.defaultChecked : selection.includes(box.value);
+    experiment.close();
+    models.onchange();
+  };
+}
 let frame = 0;
 function lowerBound(points, value, column) {
   let left = 0, right = points.length;
@@ -158,20 +175,66 @@ for (const event of ['seeked','seeking','timeupdate','pause','ended']) audio.add
 document.querySelector('#speed').onchange = e => {audio.playbackRate=Number(e.target.value);};
 audio.addEventListener('error', () => {statusLine.textContent='Could not load the performance audio. Reload the page to try again.';});
 async function load() {
-  const response = await fetch(directory + 'timing.json?v=9');
+  const response = await fetch(directory + 'timing.json?v=10');
   if (!response.ok) throw Error('timing');
   const timing = await response.json();
-  const names = {gt:'Reference',newmodel:'new model',newlight:'new model light',new:'GPT 6.3 Astra',astrav2:'Astra 6.3 v2',duet:'DuET',m2st:piece.m2stName || 'M2ST'};
+  const complete = variants.every(id => timing[id]?.points?.length);
+  for (const box of checks) {
+    if (variants.includes(box.value)) {
+      box.parentElement.hidden = !complete;
+      if (!complete) box.checked = false;
+    }
+  }
+  if (requestedModels && !complete && requestedModels.some(id => variants.includes(id))) {
+    checks.find(input => input.value === 'newlight').checked = true;
+  }
+  document.querySelector('#ab-actions').hidden = !complete;
+  document.querySelector('#ab-piece').textContent = complete
+    ? piece.performance + ' · ' + piece.split + (piece.split === 'Training set' ? ' · Excluded from the test averages' : '')
+    : 'The table summarizes the full test set. Individual ablation scores for ' + piece.performance + ' are unavailable.';
+  const examples = document.querySelector('#ab-examples');
+  function jumpToExample(id) {
+    const ex = timing[id].example;
+    audio.pause();
+    if (audio.readyState >= 1) audio.currentTime = ex.time;
+    else audio.addEventListener('loadedmetadata', () => { audio.currentTime = ex.time; }, {once:true});
+    paint();
+  }
+  if (complete) for (const id of variants) {
+    const ex = timing[id].example;
+    if (!ex) continue;
+    const button = document.createElement('button');
+    button.type = 'button';
+    const stamp = Math.floor(ex.time/60) + ':' + (ex.time%60).toFixed(1).padStart(4,'0');
+    const label = document.createElement('b');
+    label.textContent = id.toUpperCase() + ' · ' + stamp + ' · Ref. bar ' + ex.ref;
+    const change = document.createElement('span');
+    change.textContent = ex.pitch + ' · ' + ex.attribute + ' · ' + ex.light + ' → ' + ex.variant;
+    button.append(label,change);
+    button.onclick = () => {
+      for (const box of checks) box.checked = ['newlight',id].includes(box.value);
+      experiment.close();
+      models.onchange();
+      const target = new URL(location.href);
+      target.searchParams.set('example',id);
+      history.replaceState(null,'',target);
+      jumpToExample(id);
+    };
+    examples.append(button);
+  }
+  document.querySelector('#ab-cases').hidden = !examples.childElementCount;
+  const names = {gt:'Reference',newmodel:'new model',newlight:'new model light',p15:'P15',t13:'T13',t12:'T12',d9:'D9',new:'GPT 6.3 Astra',astrav2:'Astra 6.3 v2',duet:'DuET',m2st:piece.m2stName || 'M2ST'};
   for (const [id,title] of Object.entries(names)) {
+    if (!complete && variants.includes(id)) continue;
     const row = document.querySelector('#lane').content.firstElementChild.cloneNode(true);
     row.querySelector('h2').textContent=title;
-    if (id === 'astrav2') {
+    if (id === 'astrav2' || id === 'newlight' || variants.includes(id)) {
       const link = document.createElement('a');
       link.className = 'xml-file';
-      link.href = directory + 'astrav2.musicxml';
-      link.download = piece.performance + '-astra-6.3-v2.musicxml';
+      link.href = directory + id + '.musicxml';
+      link.download = piece.performance + '-' + (id === 'astrav2' ? 'astra-6.3-v2' : id) + '.musicxml';
       link.textContent = 'MusicXML ↓';
-      link.setAttribute('aria-label', 'Download Astra 6.3 v2 MusicXML for ' + piece.performance);
+      link.setAttribute('aria-label', 'Download ' + title + ' MusicXML for ' + piece.performance);
       row.querySelector('.label').append(link);
     }
     if (piece.fitRows) row.querySelector('h2').style.textWrap='balance';
@@ -203,6 +266,9 @@ async function load() {
   ready = true;
   filterScores();
   jump.disabled = false;
+  const example = pageURL.searchParams.get('example');
+  if (variants.includes(example) && timing[example]?.example && selectedModels().includes(example)) jumpToExample(example);
+  if (pageURL.searchParams.get('view') === 'ablations' && !experiment.open) experiment.showModal();
 }
 load().catch(()=>{statusLine.textContent='Could not load the scores or timing data. Reload the page to try again.';});
 
@@ -214,13 +280,14 @@ resultsButton.onclick = async () => {
   body.textContent = 'Loading…';
   try {
     if (!metricSystems) {
-      const response = await fetch(directory + 'metrics.json?v=9');
+      const response = await fetch(directory + 'metrics.json?v=10');
       if (!response.ok) throw Error('metrics');
       metricSystems = (await response.json()).systems;
     }
     const groups = [
       ['MUSTER', 'muster', ['PitchER','MissRate','ExtraRate','OnsetER','OffsetER','MeanER']],
-      ['ScoreSimilarity', 'score_similarity', ['NoteDeletion','NoteInsertion','NoteDuration','NoteSpelling','StaffAssignment','StemDirection','Beams','Clef','KeySignature','TimeSignature','Voice','Tie']]
+      ['ScoreSimilarity', 'score_similarity', ['NoteDeletion','NoteInsertion','NoteDuration','NoteSpelling','StaffAssignment','StemDirection','Beams','Clef','KeySignature','TimeSignature','Voice','Tie']],
+      ['ScoreSimilarity · notation marks', 'score_similarity', ['TrillF1','GraceF1','StaccatoF1']]
     ];
     body.replaceChildren();
     for (const [title, family, keys] of groups) {
@@ -228,7 +295,8 @@ resultsButton.onclick = async () => {
       table.createCaption().textContent = title;
       const header = table.createTHead().insertRow();
       const labels = checks.filter(input => input.checked).map(input => input.parentElement.textContent);
-      for (const label of ['Error rate (%)', ...labels]) {
+      const isF1 = keys[0].endsWith('F1');
+      for (const label of [isF1 ? 'F1 (%) ↑' : 'Error rate (%) ↓', ...labels]) {
         const cell = document.createElement('th');cell.scope = 'col';cell.textContent=label;header.append(cell);
       }
       const tbody=table.createTBody();
@@ -236,7 +304,14 @@ resultsButton.onclick = async () => {
         const row=tbody.insertRow();
         const name=document.createElement('th');name.scope='row';name.textContent=key;row.append(name);
         for (const id of selected) {
-          const value=metricSystems[id][family][key];
+          const data = metricSystems[id][family];
+          let value = data[key];
+          if (isF1) {
+            const mark = key.slice(0,-2);
+            const hit = data[mark+'TP'];
+            const denom = 2*hit + data[mark+'FP'] + data[mark+'FN'];
+            if (Number.isFinite(denom)) value = denom ? 2*hit/denom : null;
+          }
           row.insertCell().textContent=value==null ? '—' : (value*(family==='muster'?1:100)).toFixed(2);
         }
       }
@@ -246,4 +321,5 @@ resultsButton.onclick = async () => {
     body.textContent='Could not load the metrics. Use the link below to open the full results.';
   }
 };
+
 

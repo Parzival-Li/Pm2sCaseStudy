@@ -55,3 +55,30 @@ dialog thead th{vertical-align:bottom;line-height:1.2}
 .xml-file:hover{color:#0d392c}
 dialog{width:min(980px,96vw)}
 @media(max-width:640px){.xml-file{font-size:11px}.label{min-width:0}.label h2{overflow-wrap:anywhere}}
+
+#models label[hidden], #ab-actions[hidden]{display:none}
+#ablation-open,#ab-actions button,#results{padding:5px 9px;font-size:13px;border:1px solid #9cb5a9;border-radius:5px;background:#fff;color:#165f4b}
+#ablation-open:hover,#ab-actions button:hover,#results:hover{background:#e4f1ea}
+#ablation-dialog{width:min(850px,96vw)}
+#ablation-dialog p{line-height:1.5}
+#ablation-dialog .ab-scope{font-size:14px;color:#52655c;margin-top:6px}
+#ab-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+#ab-actions button:first-child{background:#165f4b;color:white}
+.ab-scroll{overflow-x:auto}
+.ab-scroll table{min-width:655px}
+.ab-scroll th,.ab-scroll td{padding-block:8px}
+.ab-scroll td:nth-child(6){background:#edf6f0;font-weight:600}
+#tables table{font-variant-numeric:tabular-nums}
+#tables thead th:not(:first-child){min-width:68px}
+#tables th:first-child,.ab-scroll th:first-child{position:sticky;left:0;background:white;text-align:left}
+@media(min-width:981px){#models{margin-left:0;gap:4px}#models label{padding:4px 7px}}
+@media(max-width:640px){#models label{min-height:26px}#models{gap:3px}#ablation-open,#results{font-size:12px}}
+
+#ablation-dialog h3{font-size:16px;margin:20px 0 4px}
+#ab-cases p{margin:4px 0 12px;color:#52655c}
+#ab-examples{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#ab-examples button{background:#f4f8f5;color:inherit;border:1px solid #c9d4cf;border-radius:6px;text-align:left;padding:9px 12px;font-size:13px;line-height:1.5}
+#ab-examples button:hover{background:#e4f1ea;border-color:#63957c}
+#ab-examples b{display:block;color:#165f4b}
+@media(max-width:640px){#ab-examples{grid-template-columns:1fr}}
+
