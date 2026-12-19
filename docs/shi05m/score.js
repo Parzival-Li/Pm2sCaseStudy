@@ -62,7 +62,7 @@ function selectedModels() {
 document.querySelector('#recording').textContent = [piece.performance, 'Performance MIDI', piece.split].filter(Boolean).join(' · ');
 document.querySelector('#metrics-title').textContent = [piece.performance, piece.split, 'Full-piece metrics'].filter(Boolean).join(' · ');
 document.querySelector('#parser-note').hidden = chooser.value !== 'albright04';
-document.querySelector('#metrics-data').href = directory + 'metrics.json?v=13';
+document.querySelector('#metrics-data').href = directory + 'metrics.json?v=14';
 document.title = chooser.selectedOptions[0].text + ' · Astra Prediction Cases';
 audio.src = directory + 'performance.m4a';
 const scores = document.querySelector('#scores');
@@ -92,7 +92,7 @@ function filterScores() {
   visibleLanes = lanes.filter(l => !l.row.hidden);
   // Each full score can be several megabytes. Fetch hidden alternatives on demand.
   for (const lane of visibleLanes) {
-    if (!lane.img.hasAttribute('src')) lane.img.src = directory + lane.id + '.svg';
+    if (!lane.img.hasAttribute('src')) lane.img.src = directory + lane.id + '.svg' + (lane.id === 't13engraving' ? '?v=14' : '');
   }
   scores.style.gridTemplateRows = visibleLanes.map(l =>
     'minmax(0,' + (piece.fitRows ? l.height / 1000 : 1) + 'fr)').join(' ');
@@ -198,7 +198,7 @@ for (const event of ['seeked','seeking','timeupdate','pause','ended']) audio.add
 document.querySelector('#speed').onchange = e => {audio.playbackRate=Number(e.target.value);};
 audio.addEventListener('error', () => {statusLine.textContent='Could not load the performance audio. Reload the page to try again.';});
 async function load() {
-  const response = await fetch(directory + 'timing.json?v=13');
+  const response = await fetch(directory + 'timing.json?v=14');
   if (!response.ok) throw Error('timing');
   const timing = await response.json();
   const complete = variants.every(id => timing[id]?.points?.length);
@@ -268,7 +268,7 @@ async function load() {
       const fileId = id === 'new' ? 'astra' : id;
       const link = document.createElement('a');
       link.className = 'xml-file';
-      link.href = directory + fileId + '.musicxml';
+      link.href = directory + fileId + '.musicxml' + (fileId === 't13engraving' ? '?v=14' : '');
       link.download = piece.performance + '-' + (id === 'astrav2' ? 'astra-6.3-v2' : fileId) + '.musicxml';
       link.textContent = 'MusicXML ↓';
       link.setAttribute('aria-label', 'Download ' + title + ' MusicXML for ' + piece.performance);
@@ -313,7 +313,7 @@ load().catch(()=>{statusLine.textContent='Could not load the scores or timing da
 
 let metricSystems, metricRequest;
 function getMetrics() {
-  if(!metricRequest) metricRequest=fetch(directory+'metrics.json?v=13').then(response=>{
+  if(!metricRequest) metricRequest=fetch(directory+'metrics.json?v=14').then(response=>{
     if(!response.ok) throw Error('metrics');
     return response.json();
   }).then(json=>metricSystems=json.systems).catch(error=>{metricRequest=null;throw error;});

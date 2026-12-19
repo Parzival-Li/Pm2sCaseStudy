@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Astra Prediction Cases</title>
-  <link rel="stylesheet" href="score.css?v=13">
+  <link rel="stylesheet" href="score.css?v=14">
 </head>
 <body>
 <header>
@@ -81,12 +81,12 @@
     <table id="overall"><thead><tr><th scope="col">Model</th><th scope="col">Parameters</th><th scope="col">MeanER ↓</th><th scope="col">Stems ↓</th><th scope="col">Beams ↓</th><th scope="col">Trill F1 ↑</th></tr></thead>
       <tbody><tr><th scope="row">new model light</th><td>1,847,880</td><td>7.803</td><td>25.25</td><td>37.02</td><td>54.16</td></tr>
 <tr><th scope="row">T13</th><td>1,628,488</td><td>7.852</td><td>25.36</td><td>36.40</td><td>53.98</td></tr>
-<tr><th scope="row">T13 engraving</th><td>1,736,367</td><td>7.872</td><td>24.20</td><td>31.07</td><td>53.98</td></tr></tbody>
+<tr><th scope="row">T13 engraving</th><td>1,736,367</td><td>7.872</td><td>24.23</td><td>30.96</td><td>53.98</td></tr></tbody>
     </table>
   </div>
   <p>MeanER comes from MUSTER. Stem and beam errors are averaged across performances. Trill F1 pools ScoreSimilarity counts. All rates are percentages.</p>
-  <p>T13 engraving keeps the original T13 weights and adds a trained notation model. It revisits the first keystroke, adjusts a small share of timing gaps and writes beams, ties, accidentals and clefs. Tempo and dynamics are estimates from the performance.</p>
-<p>With the new rules alone, beam error was 33.50% and stem error was 24.20%. Adding the trained network brought them to 31.07% and 24.20%, respectively. Voice error rose from 25.64% in T13 to 31.20% in T13 engraving.</p>
+  <p>T13 engraving keeps the original T13 weights and adds a trained notation model. It revisits the first keystroke, adjusts a small share of timing gaps and writes beams, ties, accidentals and clefs. Tempo and dynamics are estimates from the performance. After the first test review, we revised how notes are assigned to voices and checked the change on the validation set. The figures above are from a rerun on the same test set.</p>
+<p>Beam error was 36.79% after rewriting the notation with T13 timing unchanged. It was 33.35% after revising the timing with rules and 30.96% with the trained network added. Voice error changed from 25.64% in T13 to 25.63% in this version.</p>
 </dialog>
 <template id="lane">
   <section>
@@ -94,7 +94,7 @@
     <div class="window"><img alt="" draggable="false"><i aria-hidden="true"></i></div>
   </section>
 </template>
-<script src="score.js?v=13" defer></script>
+<script src="score.js?v=14" defer></script>
 </body>
 </html>
 
